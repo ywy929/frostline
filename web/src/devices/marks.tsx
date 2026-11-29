@@ -12,6 +12,20 @@ const PATHS: Record<string, string> = {
 };
 const GENERIC = "M3 3h10v10H3z";
 
+/** The mark for a kind, from the words in it ("Room probe" → probe): sentrel leaves kinds as
+ * free text. Order matters: a door camera is a camera, a zone meter is not just a meter. */
+export function markOf(kind: string | null): string | null {
+  if (!kind) return null;
+  const k = kind.toLowerCase();
+  if (k.includes("camera")) return "camera";
+  if (k.includes("zone meter")) return "zone meter";
+  if (k.includes("meter")) return "meter";
+  if (k.includes("controller")) return "controller";
+  if (k.includes("door")) return "door";
+  if (k.includes("probe") || k.includes("sensor")) return "probe";
+  return null;
+}
+
 /** "zone meter" → "Zone meter"; a missing kind reads as "Device". */
 export function kindWords(kind: string | null): string {
   if (!kind) return "Device";
@@ -22,7 +36,7 @@ export function kindWords(kind: string | null): string {
 export function KindMark({ kind, quiet }: { kind: string | null; quiet?: boolean }): ReactElement {
   return (
     <svg className="kind-mark" data-quiet={quiet ? "true" : undefined} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-      <path d={PATHS[kind ?? ""] ?? GENERIC} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={PATHS[markOf(kind) ?? ""] ?? GENERIC} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

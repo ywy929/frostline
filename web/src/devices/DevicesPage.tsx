@@ -28,7 +28,7 @@ import {
 import { KindMark, kindWords } from "./marks";
 import { useDevicesData } from "./useDevicesData";
 
-const DEFAULTS = { view: "table", in: "in", kind: "", service: "", q: "", tile: "", sort: "name", dir: "asc", page: "1", device: "", show: "" };
+const DEFAULTS = { view: "table", in: "in", kind: "", service: "", q: "", tile: "", sort: "name", dir: "asc", page: "1", device: "", show: "", site: "" };
 
 const IN_SERVICE = ["in", "out", "all"] as const;
 const SORTS: SortKey[] = ["name", "site", "status"];
@@ -88,6 +88,7 @@ export function DevicesPage(): ReactElement {
     service: url.service || null,
     q: url.q,
     tile: (TILES as string[]).includes(url.tile) ? (url.tile as Tile) : null,
+    site: url.site || null,
   };
   const sort: SortKey = (SORTS as string[]).includes(url.sort) ? (url.sort as SortKey) : "name";
   const dir = url.dir === "desc" ? "desc" : "asc";
@@ -105,7 +106,7 @@ export function DevicesPage(): ReactElement {
         sort,
         dir,
       ),
-    [data.rows, data.typesReady, url.in, url.kind, url.service, url.q, url.tile, sort, dir],
+    [data.rows, data.typesReady, url.in, url.kind, url.service, url.q, url.tile, url.site, sort, dir],
   );
   const paged = pageOf(shown, Number(url.page));
 
@@ -115,7 +116,7 @@ export function DevicesPage(): ReactElement {
     if (!loaded) return;
     const fix = cleanup(data.rows, url, paged.pages);
     if (Object.keys(fix).length > 0) patch(fix);
-  }, [loaded, data.rows, url.in, url.kind, url.service, url.tile, url.sort, url.device, url.page, paged.pages]);
+  }, [loaded, data.rows, url.in, url.kind, url.service, url.tile, url.sort, url.device, url.page, url.site, paged.pages]);
 
   // Rows chosen for a bulk job: a passing choice, not worth an address.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -184,7 +185,7 @@ export function DevicesPage(): ReactElement {
     return (
       <p>
         No devices match these filters.{" "}
-        <button type="button" onClick={() => change({ kind: "", service: "", in: "in" })}>
+        <button type="button" onClick={() => change({ kind: "", service: "", in: "in", site: "" })}>
           Clear filters
         </button>
       </p>
@@ -252,6 +253,13 @@ export function DevicesPage(): ReactElement {
       )}
 
       <div className="filters">
+        {filters.site && (
+          <button type="button" className="chip-toggle named-filter" onClick={() => change({ site: "" })}>
+            Site: {data.rows.find((d) => d.zone?.id === filters.site)?.zone?.name ?? "…"}{" "}
+            <span aria-hidden="true">×</span>
+            <span className="sr-only"> (remove)</span>
+          </button>
+        )}
         <SearchBox value={filters.q} onChange={(q) => change({ q })} />
         {chips.length > 0 && (
           <div className="chips" role="group" aria-label="Kinds">

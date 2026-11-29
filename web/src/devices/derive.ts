@@ -44,9 +44,11 @@ export interface Filters {
   service: string | null;
   q: string;
   tile: Tile | null;
+  /** One site (a sentrel zone), arriving with a link from the sites page. */
+  site?: string | null;
 }
 
-export const DEFAULT_FILTERS: Filters = { inService: "in", kinds: [], service: null, q: "", tile: null };
+export const DEFAULT_FILTERS: Filters = { inService: "in", kinds: [], service: null, q: "", tile: null, site: null };
 export const PAGE_SIZE = 50;
 
 /** sentrel grades reporting, silent or unknown; a device expected to report nothing is not monitored. */
@@ -102,6 +104,7 @@ export function applyFilters(rows: readonly DeviceRow[], f: Filters): DeviceRow[
     (d) =>
       inStatus(d, f) &&
       (f.service === null || d.service === f.service) &&
+      (!f.site || d.zone?.id === f.site) &&
       (f.kinds.length === 0 || (d.kind !== null && f.kinds.includes(d.kind))) &&
       (q === "" || d.name.toLowerCase().includes(q) || d.externalId.toLowerCase().includes(q)) &&
       matchesTile(d, f.tile),
@@ -139,7 +142,7 @@ const STATUS_RANK: Record<Status, number> = { overdue: 0, unknown: 1, unmonitore
  * page past the end (moved to the last). Returns the patch that drops or corrects them. */
 export function cleanup(
   rows: readonly DeviceRow[],
-  url: { in: string; kind: string; service: string; tile: string; sort: string; device: string; page: string },
+  url: { in: string; kind: string; service: string; tile: string; sort: string; device: string; page: string; site?: string },
   pages: number,
 ): Record<string, string> {
   const patch: Record<string, string> = {};
@@ -153,6 +156,7 @@ export function cleanup(
   if (url.tile && !["reporting", "attention", "mismatch"].includes(url.tile)) patch.tile = "";
   if (url.sort && !["name", "site", "status"].includes(url.sort)) patch.sort = "";
   if (url.device && !rows.some((d) => d.id === url.device)) patch.device = "";
+  if (url.site && !rows.some((d) => d.zone?.id === url.site)) patch.site = "";
   const page = Number(url.page);
   if (url.page && (!Number.isInteger(page) || page < 1 || page > pages)) patch.page = page > pages ? String(pages) : "";
   return patch;

@@ -311,3 +311,7 @@ table.devices tbody tr { cursor: pointer; }
 .select-cell input { width: 16px; height: 16px; }
 .selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); }
 .job { max-width: 520px; max-height: 70vh; overflow-y: auto; }
+.link-button { padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; font-weight: 600; cursor: pointer; }
+.page .link-button { min-height: 0; padding: 0; border: 0; background: none; }
+.sites-page[data-panel="open"] { margin-right: 0; }
+@media (min-width: 1024px) { .sites-page[data-panel="open"] { margin-right: 380px; } }

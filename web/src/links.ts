@@ -15,6 +15,8 @@ export const links = {
   device: (project: string, id: string) => `/p/${seg(project)}/devices/${seg(id)}`,
   /** The device's row in the list, its side panel open. */
   deviceInList: (project: string, id: string) => withQuery(`/p/${seg(project)}/devices`, { device: id }),
+  /** The device list narrowed to one site. */
+  devicesAt: (project: string, zoneId: string) => withQuery(`/p/${seg(project)}/devices`, { site: zoneId }),
   site: (project: string, zoneId: string) => withQuery(`/p/${seg(project)}/sites`, { site: zoneId }),
   /** A gateway has no page of its own: its row on the vendors page. */
   gateway: (id: string) => withQuery("/vendors", { gateway: id }),

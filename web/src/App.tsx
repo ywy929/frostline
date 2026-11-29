@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DevicesSection } from "./devices/DevicesSection";
+import { SitesPage } from "./sites/SitesPage";
 import { Placeholder } from "./pages/Placeholder";
 import { SignIn } from "./pages/SignIn";
 import { SessionProvider, useSession } from "./session/SessionProvider";
@@ -23,6 +24,7 @@ export function Providers({ store, queries, children }: { store: SessionStore; q
 const CONTENT: Record<string, () => ReactElement> = {
   ...Object.fromEntries(PAGES.map((p) => [p.key, () => <Placeholder title={p.label} />])),
   devices: DevicesSection,
+  sites: SitesPage,
 };
 
 export function AppRoutes(): ReactElement {

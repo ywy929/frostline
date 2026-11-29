@@ -1,6 +1,7 @@
 // The devices page's derivation (§3.1-3.6): one list of the project's devices, filtered,
 // searched, sorted and paged in the browser; tiles always count the whole project.
 import {
+  cleanup,
   applyFilters,
   DEFAULT_FILTERS,
   kindChips,
@@ -179,5 +180,16 @@ describe("paging", () => {
     expect(pageOf(rows, 9).page).toBe(3);
     expect(pageOf(rows, 0).page).toBe(1);
     expect(pageOf([], 4)).toEqual({ rows: [], page: 1, pages: 1 });
+  });
+});
+
+describe("a site filter arriving with a link", () => {
+  test("narrows to one site's devices", () => {
+    const rows = [row({ zone: { id: "z1", name: "Freezer 1" } }), row({ zone: { id: "z2", name: "Dock 1" } })];
+    expect(applyFilters(rows, f({ site: "z2" })).map((r) => r.zone?.name)).toEqual(["Dock 1"]);
+  });
+
+  test("a site the project does not have is dropped once loaded", () => {
+    expect(cleanup([row({ zone: { id: "z1", name: "Freezer 1" } })], { in: "", kind: "", service: "", tile: "", sort: "", device: "", page: "", site: "nope" }, 1)).toEqual({ site: "" });
   });
 });

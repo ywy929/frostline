@@ -1,6 +1,8 @@
 // The monthly report (phase 7): six tiles for the month in the address and a 12-month trend.
-// Energy is metered (closed days of the month); the band is the room sensor's rules' limits;
-// time to restore is over the 90 days to the month's end.
+// Energy is metered (closed days of the month; a running month is also projected and compared
+// by its projection); the band is the room sensor's rules' limits; time to restore is over the
+// 90 days to the month's end, from the temperature rules' cleared alarms. A tile whose read
+// failed says so and offers a retry, never "none".
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactElement } from "react";
 import { INTERVALS } from "../api/queries";
@@ -71,7 +73,13 @@ export function ReportPage(): ReactElement {
   const months = Array.from({ length: 12 }, (_, i) => shift(month, i - 11));
   const trend = months.map(monthTotal);
   const energy = trend.at(-1) ?? null;
-  const change = energy === null ? null : monthChange(energy, trend.at(-2) ?? null);
+  // A running month: its closed days, projected to the whole month, and compared by that.
+  const running = month === thisMonth;
+  const monthDays = daysBetween(`${month}-01`, until).length;
+  const closedDays = daysBetween(`${month}-01`, until).filter((d) => d < localDate(now, project.timezone)).length;
+  const projected = running && energy !== null && closedDays > 0 ? (energy / closedDays) * monthDays : null;
+  const compared = running ? projected : energy;
+  const change = compared === null ? null : monthChange(compared, trend.at(-2) ?? null);
 
   // Hours inside the band: hourly averages, zone by zone (sentrel's point cap).
   const probeType = [...data.types.values()].find((t) => t.channels.some((c) => c.key === "air.temperature") && bandOf(t.alarmRules ?? []));
@@ -101,22 +109,24 @@ export function ReportPage(): ReactElement {
       ? hoursInsideBand(new Map(hourly.flatMap((h) => h.data!.series.map((s) => [s.deviceId, new Map(s.points.map((p) => [p.start, p.value]))] as const))), band, flaggedProbes)
       : null;
 
-  // Time to restore: cleared temperature alarms in the 90 days to the month's end.
+  // Time to restore: cleared alarms of the room sensor's temperature rules in the 90 days to
+  // the month's end, every page (sentrel filters by rule, so the doors' alarms are not read).
+  const ruleKeys = (probeType?.alarmRules ?? []).filter((r) => r.condition.includes("air.temperature")).map((r) => `threshold:${r.key}`);
   const restore = useQuery({
-    queryKey: ["report-restore", tenant, project.id, month],
+    queryKey: ["report-restore", tenant, project.id, month, ruleKeys],
     queryFn: async () => {
       const end = to ?? now;
       const start = new Date(end.getTime() - 90 * 86_400_000);
-      const out: { raisedAt: string; clearedAt: string | null; ruleKey: string; condition?: string | null }[] = [];
+      const out: { raisedAt: string; clearedAt: string | null }[] = [];
       let cursor: string | null = null;
-      for (let page = 0; page < 20; page++) {
-        const r: { items: typeof out; nextCursor: string | null } = await api.get("/api/v1/alarms", { siteId: project.id, status: ["cleared"], kind: "threshold", from: start.toISOString(), to: end.toISOString(), limit: 100, cursor });
+      do {
+        const r: { items: typeof out; nextCursor: string | null } = await api.get("/api/v1/alarms", { siteId: project.id, status: ["cleared"], kind: "threshold", ruleKey: ruleKeys, from: start.toISOString(), to: end.toISOString(), limit: 100, cursor });
         out.push(...r.items);
         cursor = r.nextCursor;
-        if (!cursor) break;
-      }
-      return medianTimeToRestore(out.filter((a) => (a.condition ?? a.ruleKey).includes("temp")));
+      } while (cursor);
+      return medianTimeToRestore(out);
     },
+    enabled: ruleKeys.length > 0,
     refetchInterval: INTERVALS.slow,
   });
 
@@ -129,6 +139,18 @@ export function ReportPage(): ReactElement {
       {note && <span className="muted small">{note}</span>}
     </div>
   );
+  const failed = (label: string, retry: () => void) => (
+    <div className="tile">
+      <span className="tile-value">Could not be read</span>
+      <span className="tile-label">{label}</span>
+      <button type="button" className="small" onClick={retry}>
+        Retry
+      </button>
+    </div>
+  );
+  const energyFailed = growth.isError && !growth.data;
+  const typesFailed = !data.typesReady && (data.decl === "failed" || data.decl === "forbidden");
+  const hourlyFailed = hourly.filter((h) => h.isError && !h.data);
   return (
     <section className="report-page">
       <div className="page-head">
@@ -138,18 +160,44 @@ export function ReportPage(): ReactElement {
         </label>
       </div>
       <div className="tiles" role="group" aria-label="Report">
-        {tile("Energy, metered", growth.isPending ? "…" : energy === null ? "No reading" : `${formatNumber(energy)} kWh`)}
-        {tile("Against last month", change === null ? "–" : `${change >= 0 ? "+" : ""}${Math.round(change * 100)}%`)}
-        {tile(
-          "Hours inside the band",
-          !band ? "No band" : inBand === null ? "…" : inBand.share === null ? "No reading" : `${Math.round(inBand.share * 100)}%`,
-          band && inBand ? `between ${band.low} and ${band.high} °C over ${formatNumber(inBand.hours)} probe-hours${inBand.leftOut ? `; ${inBand.leftOut} flagged probe${inBand.leftOut === 1 ? "" : "s"} left out` : ""}` : undefined,
-        )}
-        {tile("Median time to restore", restore.isPending ? "…" : restore.data == null ? "None restored" : durationWords(restore.data), "temperature alarms over 90 days, ignoring those under an hour")}
+        {energyFailed
+          ? failed("Energy, metered", () => void growth.refetch())
+          : tile(
+              "Energy, metered",
+              growth.isPending ? "…" : energy === null ? "No reading" : `${formatNumber(energy)} kWh`,
+              running && energy !== null ? (projected === null ? `no closed day yet; nothing projected` : `${closedDays} closed days; about ${formatNumber(projected)} kWh projected for the month`) : undefined,
+            )}
+        {energyFailed ? failed("Against last month", () => void growth.refetch()) : tile("Against last month", change === null ? "–" : `${change >= 0 ? "+" : ""}${Math.round(change * 100)}%`, running && change !== null ? "by this month's projection" : undefined)}
+        {typesFailed
+          ? failed("Hours inside the band", data.retryReadings)
+          : hourlyFailed.length > 0
+            ? failed("Hours inside the band", () => hourlyFailed.forEach((h) => void h.refetch()))
+            : tile(
+                "Hours inside the band",
+                !data.typesReady ? "…" : !band ? "No band" : inBand === null ? "…" : inBand.share === null ? "No reading" : `${Math.round(inBand.share * 100)}%`,
+                band && inBand ? `between ${band.low} and ${band.high} °C over ${formatNumber(inBand.hours)} probe-hours${inBand.leftOut ? `; ${inBand.leftOut} flagged probe${inBand.leftOut === 1 ? "" : "s"} left out` : ""}` : undefined,
+              )}
+        {typesFailed
+          ? failed("Median time to restore", data.retryReadings)
+          : restore.isError
+            ? failed("Median time to restore", () => void restore.refetch())
+            : tile(
+                "Median time to restore",
+                !data.typesReady || (ruleKeys.length > 0 && restore.isPending) ? "…" : ruleKeys.length === 0 ? "No temperature rules" : restore.data == null ? "None restored" : durationWords(restore.data),
+                "temperature alarms over 90 days, ignoring those under an hour",
+              )}
         {tile("Devices reporting", data.status.data ? `${counts.reporting} of ${counts.monitored}` : "…", "now")}
         {tile("Open alarms", data.status.data ? String(openAlarms) : "…", "now")}
       </div>
-      {growth.data ? <Trend months={months} values={trend} /> : <p className="muted">Reading twelve months of meters…</p>}
+      {growth.data ? (
+        <Trend months={months} values={trend} />
+      ) : energyFailed ? (
+        <p role="alert">
+          The twelve months of meters could not be read. <button type="button" onClick={() => void growth.refetch()}>Retry</button>
+        </p>
+      ) : (
+        <p className="muted">Reading twelve months of meters…</p>
+      )}
     </section>
   );
 }

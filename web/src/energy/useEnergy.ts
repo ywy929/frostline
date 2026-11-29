@@ -1,5 +1,6 @@
-// Reading meters' daily growth over a window, in reads of at most 92 days (sentrel's limit),
-// merged by meter and local day.
+// Reading meters' daily growth over a window, in reads of at most 92 days of real hours
+// (sentrel's limit, which a 25-hour day can push a 92-day window past), merged by meter and
+// local day.
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { DeviceType } from "../api/devices";
@@ -13,6 +14,7 @@ import type { Meter } from "./count";
 
 export const ENERGY = "energy.total";
 const SPAN_DAYS = 92;
+const SPAN_MS = SPAN_DAYS * 24 * 3_600_000;
 
 export type Growth = Map<string, Map<string, number>>;
 
@@ -39,18 +41,31 @@ export function daysBetween(first: string, until: string): string[] {
   return out;
 }
 
+/**
+ * Contiguous read windows from ``first``'s local midnight to ``until``'s, each starting and
+ * ending on a local midnight and none longer than 92 × 24 hours.
+ */
+export function readWindows(first: string, until: string, zone: string): { from: Date; to: Date }[] {
+  const days = daysBetween(first, until);
+  const midnight = (i: number) => localMidnight(i < days.length ? days[i]! : until, zone)!;
+  const out: { from: Date; to: Date }[] = [];
+  for (let i = 0; i < days.length; ) {
+    let j = Math.min(i + SPAN_DAYS, days.length);
+    while (j > i + 1 && midnight(j).getTime() - midnight(i).getTime() > SPAN_MS) j -= 1;
+    out.push({ from: midnight(i), to: midnight(j) });
+    i = j;
+  }
+  return out;
+}
+
 export function useGrowth(project: { id: string; timezone: string }, firstDay: string | null, untilDay: string | null) {
   const api = useSessionStore().api;
   const tenant = useSession().tenant?.slug ?? "unknown";
   const q = useQuery({
     queryKey: ["energy", tenant, project.id, firstDay, untilDay],
     queryFn: async (): Promise<Growth> => {
-      const days = daysBetween(firstDay!, untilDay!);
       const out: Growth = new Map();
-      for (let i = 0; i < days.length; i += SPAN_DAYS) {
-        const from = localMidnight(days[i]!, project.timezone)!;
-        const last = days[Math.min(i + SPAN_DAYS, days.length) - 1]!;
-        const to = new Date(localMidnight(last, project.timezone)!.getTime() + 86_400_000);
+      for (const { from, to } of readWindows(firstDay!, untilDay!, project.timezone)) {
         const r = await api.get<{ series: { deviceId: string; points: { start: string; value: number }[] }[] }>(`/api/v1/sites/${project.id}/telemetry/aggregate`, {
           channel: ENERGY,
           bucket: "day",

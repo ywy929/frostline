@@ -38,19 +38,36 @@ function monthDays(month: string, zone: string, now: Date): { days: string[]; fr
   return { days, from: first, to: new Date(Math.min(to, next.getTime())), today: current ? today : null };
 }
 
-const quote = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+// A text cell: quoted when it holds a separator, and defused when a spreadsheet would read it
+// as a formula.
+const cell = (s: string) => {
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+const kwh = (v: number) => String(Math.round(v * 1000) / 1000);
 
-/** One row per meter per day: blank kWh for no reading, with the reason. */
-export function energyCsv(meters: readonly Meter[], growth: ReadonlyMap<string, ReadonlyMap<string, number>>, days: readonly string[]): string {
+/**
+ * One row per meter per day: blank kWh for no reading, with the reason; a meter its room's
+ * meter replaced is marked so a spreadsheet sum does not count the zone twice, and today's
+ * running figure is marked as so far.
+ */
+export function energyCsv(meters: readonly Meter[], growth: ReadonlyMap<string, ReadonlyMap<string, number>>, days: readonly string[], today: string | null = null): string {
+  const count = countEnergy(meters, growth, days, { today });
+  const source = new Map(count.zones.map((z) => [z.zoneId, new Map(z.days.map((d) => [d.day, d.source]))]));
   const lines = ["site,meter,day,kwh,note"];
   for (const m of meters) {
     for (const day of days) {
       const v = growth.get(m.id)?.get(day);
-      const note = m.flagged ? `flagged ${m.flagged.state}${m.flagged.note ? `: ${m.flagged.note}` : ""}` : v === undefined ? "no reading" : "";
-      lines.push([quote(m.zoneName), quote(m.name), day, m.flagged || v === undefined ? "" : String(v), quote(note)].join(","));
+      const zoneSource = source.get(m.zoneId)?.get(day);
+      const notes: string[] = [];
+      if (m.flagged) notes.push(`flagged ${m.flagged.state}${m.flagged.note ? `: ${m.flagged.note}` : ""}`);
+      else if (v === undefined) notes.push(m.kind === "zone" && zoneSource === "counted later" ? "counted in a later day" : "no reading");
+      else if (m.kind === "compressor" && (zoneSource === "zone meter" || zoneSource === "counted later")) notes.push("replaced by the room's meter");
+      if (day === today && v !== undefined) notes.push("today so far");
+      lines.push([cell(m.zoneName), cell(m.name), day, m.flagged || v === undefined ? "" : kwh(v), cell(notes.join("; "))].join(","));
     }
   }
-  return lines.join("\n");
+  return lines.join("\r\n") + "\r\n";
 }
 
 export function EnergyPage(): ReactElement {
@@ -69,7 +86,7 @@ export function EnergyPage(): ReactElement {
 
   const download = () => {
     if (!growth.data || !window_) return;
-    const blob = new Blob([energyCsv(meters, growth.data, window_.days)], { type: "text/csv" });
+    const blob = new Blob([energyCsv(meters, growth.data, window_.days, window_.today)], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${project.slug}-energy-${url.month}.csv`;
@@ -91,7 +108,15 @@ export function EnergyPage(): ReactElement {
       </div>
       {!window_ ? (
         <p className="notice">That month is not valid.</p>
-      ) : growth.isPending || data.status.isPending ? (
+      ) : data.status.isError && !data.status.data ? (
+        <p role="alert">
+          The project's devices could not be read, so the meters are unknown. <button type="button" onClick={() => void data.status.refetch()}>Retry</button>
+        </p>
+      ) : !data.typesReady && (data.decl === "failed" || data.decl === "forbidden") ? (
+        <p role="alert">
+          The device models could not be read, so the meters are unknown. <button type="button" onClick={data.retryReadings}>Retry</button>
+        </p>
+      ) : growth.isPending || data.status.isPending || !data.typesReady ? (
         <p className="muted" aria-busy="true">
           Reading the meters…
         </p>

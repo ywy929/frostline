@@ -65,12 +65,13 @@ describe("the CSV", () => {
       new Map([["a", new Map([["2026-11-01", 3.5]])]]),
       ["2026-11-01", "2026-11-02"],
     );
-    expect(csv.split("\n")).toEqual([
+    expect(csv.split("\r\n")).toEqual([
       "site,meter,day,kwh,note",
       "Freezer 1,Meter a,2026-11-01,3.5,",
       "Freezer 1,Meter a,2026-11-02,,no reading",
       'Freezer 1,"Meter, c",2026-11-01,,flagged faulty: x',
       'Freezer 1,"Meter, c",2026-11-02,,flagged faulty: x',
+      "",
     ]);
   });
 });

@@ -56,6 +56,7 @@ describe("scheduling", () => {
     const freezer = within(table).getByRole("row", { name: /Freezer 1/ });
     await userEvent.click(within(freezer).getByRole("button", { name: "Disable" }));
     await userEvent.selectOptions(within(freezer).getByRole("combobox", { name: "Profile for Freezer 1" }), "p2");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Change the profile" }));
     expect(writes).toEqual([
       { path: "/api/v1/zone-schedules/sch1", body: { enabled: false } },
       { path: "/api/v1/zone-schedules/sch1", body: { profileId: "p2" } },

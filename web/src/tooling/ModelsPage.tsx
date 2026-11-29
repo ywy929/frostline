@@ -45,7 +45,12 @@ function Thresholds({ type, allowed, onDone }: { type: DeviceType; allowed: bool
     setProblem(null);
     try {
       await api.patch(`/api/v1/device-types/${type.id}`, { staleAfterSeconds: proposed, ...(note.trim() ? { note: note.trim() } : {}) });
-      await queries.invalidateQueries({ queryKey: ["device-types"] });
+      // The console's type map, this page's list and the cadence read all hold the threshold.
+      await Promise.all([
+        queries.invalidateQueries({ queryKey: ["device-types"] }),
+        queries.invalidateQueries({ queryKey: ["device-types-list"] }),
+        queries.invalidateQueries({ queryKey: ["cadence", tenant, type.id] }),
+      ]);
       onDone();
     } catch (e) {
       setProblem(refusal(e, "The threshold could not be saved. Try again."));

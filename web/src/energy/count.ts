@@ -1,7 +1,9 @@
 // Counting energy (§6): a zone's day is its zone meter's figure where it has one, else the sum
 // of its compressor meters', never both; a flagged meter is left out and named; a day with no
 // reading stays "no reading", never zero, and says how many meters lacked a figure; today's
-// running day is kept apart from the closed days and projected to a whole day.
+// running day is kept apart from the closed days and projected to a whole day. A zone meter's
+// figure after days it lacked carries those days' energy (sentrel's growth steps across a gap),
+// so those days are "counted later" rather than filled from the compressor meters.
 
 export interface Meter {
   id: string;
@@ -16,7 +18,7 @@ export interface Meter {
 export interface ZoneDay {
   day: string;
   kwh: number | null;
-  source: "zone meter" | "meters" | "none";
+  source: "zone meter" | "meters" | "counted later" | "none";
   /** Compressor meters with no figure that day (when the meters were counted). */
   missing: number;
 }
@@ -57,12 +59,15 @@ export function countEnergy(
       const summary = inZone.filter((m) => m.kind === "zone");
       const own = inZone.filter((m) => m.kind === "compressor");
       const name = meters.find((m) => m.zoneId === zoneId)!.zoneName;
+      const summaryDays = days.filter((day) => summary.some((m) => growth.get(m.id)?.has(day)));
+      const lastSummary = summaryDays.at(-1);
       const dayOf = (day: string): ZoneDay => {
         const fromSummary = summary.flatMap((m) => {
           const v = growth.get(m.id)?.get(day);
           return v === undefined ? [] : [v];
         });
         if (fromSummary.length > 0) return { day, kwh: fromSummary.reduce((a, b) => a + b, 0), source: "zone meter", missing: 0 };
+        if (lastSummary !== undefined && day < lastSummary) return { day, kwh: null, source: "counted later", missing: 0 };
         const values = own.flatMap((m) => {
           const v = growth.get(m.id)?.get(day);
           return v === undefined ? [] : [v];
@@ -79,7 +84,7 @@ export function countEnergy(
         name,
         days: all,
         total: closed.reduce((a, d) => a + (d.kwh ?? 0), 0),
-        missingDays: closed.filter((d) => d.kwh === null).length,
+        missingDays: closed.filter((d) => d.source === "none").length,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));

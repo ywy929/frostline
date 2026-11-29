@@ -1,10 +1,13 @@
 // The scheduling page (§5, redesigned around sentrel's tick): sentrel runs each zone's schedule
 // itself, so the page shows each zone's profile, whether its schedule is enabled, the last
 // boundary sentrel crossed and the next step to come, in the project's zone. Enabling,
-// disabling and re-pointing need permission to change schedules.
+// disabling and re-pointing need permission to change schedules. Re-pointing clears sentrel's
+// boundary, and enabling resumes the tick, so both can run a step on equipment within a minute:
+// they ask first, naming the step and how many devices it reaches.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { fetchAllPages, useZones } from "../api/devices";
+import { fetchAllPages, useSiteStatus, useZones } from "../api/devices";
+import { ConfirmBox } from "../control/ConfirmBox";
 import { INTERVALS } from "../api/queries";
 import { commandWords } from "../control/commands";
 import { refusal } from "../control/refusals";
@@ -12,7 +15,7 @@ import { useSession, useSessionStore } from "../session/SessionProvider";
 import { needs, usePermissions } from "../shell/permissions";
 import { useProject } from "../shell/project";
 import { formatTime } from "../time";
-import { nextStep, type Step } from "./next";
+import { latestStep, nextStep, type Step } from "./next";
 
 interface Schedule {
   id: string;
@@ -40,7 +43,9 @@ export function SchedulingPage(): ReactElement {
   const zones = useZones(project.id);
   const schedules = useQuery({ queryKey: ["schedules", tenant], queryFn: () => fetchAllPages<Schedule>(api, "/api/v1/zone-schedules"), refetchInterval: INTERVALS.list });
   const profiles = useQuery({ queryKey: ["profiles", tenant], queryFn: () => fetchAllPages<Profile>(api, "/api/v1/control-profiles"), refetchInterval: INTERVALS.slow });
+  const status = useSiteStatus(project.id);
   const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ id: string; zoneId: string; zoneName: string; profile: Profile; body: Record<string, unknown> } | null>(null);
   const now = new Date();
   const write = async (id: string, body: Record<string, unknown>) => {
     setProblem(null);
@@ -79,6 +84,8 @@ export function SchedulingPage(): ReactElement {
   }
   const byId = new Map(profiles.data.map((p) => [p.id, p]));
   const allowed = missing.length === 0;
+  const reach = (zoneId: string, profile: Profile) =>
+    status.data?.devices ? status.data.devices.filter((d) => d.zone?.id === zoneId && d.typeId === profile.deviceTypeId).length : null;
   return (
     <section className="scheduling-page">
       <div className="page-head">
@@ -122,7 +129,14 @@ export function SchedulingPage(): ReactElement {
                       <td>
                         <label>
                           <span className="sr-only">Profile for {z.name}</span>
-                          <select value={s.profileId} disabled={!allowed} onChange={(e) => void write(s.id, { profileId: e.target.value })}>
+                          <select
+                            value={s.profileId}
+                            disabled={!allowed}
+                            onChange={(e) => {
+                              const profile = byId.get(e.target.value);
+                              if (profile) setAsking({ id: s.id, zoneId: z.id, zoneName: z.name, profile, body: { profileId: profile.id } });
+                            }}
+                          >
                             {profiles.data.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
@@ -137,7 +151,14 @@ export function SchedulingPage(): ReactElement {
                         {next ? `Next: ${next.at} ${commandWords(next.command, next.params)} (${next.tomorrow ? "tomorrow, " : ""}${inWords(next.inMinutes)})` : <span className="muted">–</span>}
                       </td>
                       <td>
-                        <button type="button" disabled={!allowed} onClick={() => void write(s.id, { enabled: !s.enabled })}>
+                        <button
+                          type="button"
+                          disabled={!allowed}
+                          onClick={() => {
+                            if (s.enabled || !profile) void write(s.id, { enabled: !s.enabled });
+                            else setAsking({ id: s.id, zoneId: z.id, zoneName: z.name, profile, body: { enabled: true } });
+                          }}
+                        >
                           {s.enabled ? "Disable" : "Enable"}
                         </button>
                       </td>
@@ -149,6 +170,37 @@ export function SchedulingPage(): ReactElement {
           </tbody>
         </table>
       </div>
+      {asking && (() => {
+        const step = latestStep(asking.profile.steps, project.timezone, now);
+        const devices = reach(asking.zoneId, asking.profile);
+        const repoint = "profileId" in asking.body;
+        const close = () => setAsking(null);
+        return (
+          <ConfirmBox title={repoint ? `Use ${asking.profile.name} for ${asking.zoneName}?` : `Enable ${asking.zoneName}'s schedule?`} onCancel={close}>
+            <p>
+              {step
+                ? `${repoint ? "" : "If it has not run it already, "}sentrel will run its latest step, ${step.at} ${commandWords(step.command, step.params)}, within a minute`
+                : "The profile has no steps, so nothing will run"}
+              {step && devices !== null ? `, on ${devices} device${devices === 1 ? "" : "s"} in ${asking.zoneName}.` : step ? "." : "."}
+            </p>
+            <div className="actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  close();
+                  void write(asking.id, asking.body);
+                }}
+              >
+                {repoint ? "Change the profile" : "Enable the schedule"}
+              </button>
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+            </div>
+          </ConfirmBox>
+        );
+      })()}
       <section className="card" aria-label="Profiles">
         <h2>Profiles</h2>
         <ul className="changes">

@@ -20,7 +20,7 @@ export function zoneOf(zone: string): string {
 
 const cache = new Map<string, Intl.DateTimeFormat>();
 
-function formatter(zone: string, kind: "short" | "full" | "clock"): Intl.DateTimeFormat {
+function formatter(zone: string, kind: "short" | "full" | "clock" | "day" | "date"): Intl.DateTimeFormat {
   const key = `${zone}|${kind}`;
   let f = cache.get(key);
   if (!f) {
@@ -29,7 +29,11 @@ function formatter(zone: string, kind: "short" | "full" | "clock"): Intl.DateTim
         ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
         : kind === "clock"
           ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
-          : {
+          : kind === "day"
+            ? { day: "numeric", month: "short" }
+            : kind === "date"
+              ? { year: "numeric", month: "2-digit", day: "2-digit" }
+              : {
               day: "numeric",
               month: "short",
               year: "numeric",
@@ -64,4 +68,15 @@ export function formatTime(
 
 export function clockText(zone: string, now: Date = new Date()): string {
   return formatter(zone, "clock").format(now);
+}
+
+/** The local calendar date in the zone, as YYYY-MM-DD: equal strings are the same local day. */
+export function localDate(at: Date, zone: string): string {
+  const parts = Object.fromEntries(formatter(zone, "date").formatToParts(at).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/** "28 Nov" in the zone. */
+export function dayText(at: Date, zone: string): string {
+  return formatter(zone, "day").format(at);
 }

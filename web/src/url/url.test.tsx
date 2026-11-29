@@ -26,7 +26,7 @@ function Probe({ valid }: { valid?: boolean }) {
 
 function renderAt(url: string, valid?: boolean) {
   return render(
-    <MemoryRouter initialEntries={["/start", url]} initialIndex={1}>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/start", url]} initialIndex={1}>
       <Routes>
         <Route path="*" element={<Probe valid={valid} />} />
       </Routes>
@@ -63,7 +63,7 @@ describe("address-bar state", () => {
 
   test("invalid values are cleaned only after data loads", () => {
     const { rerender } = render(
-      <MemoryRouter initialEntries={["/x?kind=nonsense&view=plan"]}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/x?kind=nonsense&view=plan"]}>
         <Routes>
           <Route path="*" element={<Probe valid={undefined} />} />
         </Routes>
@@ -71,7 +71,7 @@ describe("address-bar state", () => {
     );
     expect(search()).toBe("?kind=nonsense&view=plan");
     rerender(
-      <MemoryRouter initialEntries={["/x?kind=nonsense&view=plan"]}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/x?kind=nonsense&view=plan"]}>
         <Routes>
           <Route path="*" element={<Probe valid={false} />} />
         </Routes>

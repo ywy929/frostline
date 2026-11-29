@@ -70,30 +70,30 @@ async function signIn(password = "right") {
 describe("sign-in and tenants", () => {
   test("sign-in with one tenant lands in it", async () => {
     const { store } = setup(["northwind"]);
-    await act(() => signIn());
+    await signIn();
     expect(store.state).toMatchObject({ status: "signed-in", tenant: { slug: "northwind" } });
     expect(store.state.me?.scopes).toContain("hierarchy:read");
   });
 
   test("a wrong password says so and stays", async () => {
     const { store } = setup(["northwind"]);
-    await act(() => signIn("wrong"));
+    await signIn("wrong");
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong email or password");
     expect(store.state.status).toBe("signed-out");
   });
 
   test("with several tenants, a picker, and the choice is remembered", async () => {
     const { store, storage } = setup(["harbour", "northwind"]);
-    await act(() => signIn());
+    await signIn();
     expect(screen.getByRole("group", { name: "Choose a tenant" })).toBeInTheDocument();
-    await act(() => userEvent.click(screen.getByRole("button", { name: "northwind" })));
+    await userEvent.click(screen.getByRole("button", { name: "northwind" }));
     expect(store.state).toMatchObject({ status: "signed-in", tenant: { slug: "northwind" } });
     expect(storage.get("frostline.tenant")).toBe("northwind");
   });
 
   test("the stored tenant is restored if still valid", async () => {
     const { store, sentrel } = setup(["harbour", "northwind"], { "frostline.tenant": "harbour" });
-    await act(() => signIn());
+    await signIn();
     expect(store.state.tenant?.slug).toBe("harbour");
     expect(screen.queryByRole("group", { name: "Choose a tenant" })).toBeNull();
     expect(sentrel.calls.filter((c) => c.startsWith("POST /api/v1/auth/login"))).toHaveLength(2);
@@ -101,13 +101,13 @@ describe("sign-in and tenants", () => {
 
   test("a stored tenant no longer valid falls back to the picker", async () => {
     setup(["harbour", "northwind"], { "frostline.tenant": "gone" });
-    await act(() => signIn());
+    await signIn();
     expect(screen.getByRole("group", { name: "Choose a tenant" })).toBeInTheDocument();
   });
 
   test("the switch swaps the token and drops cached data", async () => {
     const { store, queries, storage } = setup(["northwind"]);
-    await act(() => signIn());
+    await signIn();
     queries.setQueryData(["devices", "northwind"], [1, 2, 3]);
     await act(() => store.switchTenant("harbour"));
     expect(store.state.tenant?.slug).toBe("harbour");
@@ -118,7 +118,7 @@ describe("sign-in and tenants", () => {
 
   test("a 401 returns to sign-in with a notice", async () => {
     const { store } = setup(["northwind"]);
-    await act(() => signIn());
+    await signIn();
     act(() => store.signOut("expired"));
     expect(store.state).toMatchObject({ status: "signed-out", notice: "Your session ended. Sign in again." });
     expect(store.token()).toBeNull();

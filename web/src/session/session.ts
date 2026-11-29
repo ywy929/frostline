@@ -32,6 +32,8 @@ export interface SessionState {
   choices?: string[];
   error?: string;
   notice?: string;
+  /** The last read of who and what failed; permissions are unknown until a retry works. */
+  meFailed?: boolean;
 }
 
 interface LoginResponse {
@@ -42,11 +44,14 @@ interface LoginResponse {
 
 export class SessionStore {
   readonly api: Api;
+  /** Kept choices (the last tenant, each tenant's last project); the token too. */
+  readonly kv: KV;
   state: SessionState;
   private readonly listeners = new Set<() => void>();
   private pending: { email: string; password: string } | null = null;
 
   constructor(private readonly deps: { fetchImpl?: typeof fetch; storage: KV; queries: QueryClient }) {
+    this.kv = deps.storage;
     this.api = createClient({
       ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}),
       session: { token: () => this.token(), signOut: (reason) => this.signOut(reason) },
@@ -63,13 +68,20 @@ export class SessionStore {
     return this.deps.storage.get(TOKEN_KEY);
   }
 
-  /** On load: a token from this tab is checked against the server before it is trusted. */
+  /**
+   * On load, and every few minutes: who the token belongs to and what they may do. A refused
+   * token signs out; any other failure keeps the session, with permissions unknown, so the
+   * console fails open (§2.10) and the server still refuses what it must.
+   */
   async restore(): Promise<void> {
     if (!this.token()) return this.set({ status: "signed-out" });
     try {
       await this.loadMe();
-    } catch {
-      if (this.state.status !== "signed-out") this.set({ status: "signed-out" });
+    } catch (e) {
+      if (this.state.status === "signed-out") return;
+      if (e instanceof ApiError && e.status === 401) return this.signOut("expired");
+      const { me: _unknown, ...rest } = this.state;
+      this.set({ ...rest, status: "signed-in", meFailed: true });
     }
   }
 

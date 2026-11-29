@@ -1,7 +1,7 @@
 // The floor plan's pure parts (§3.18): markers at plan points, a deterministic fan-out for
 // devices on one point, the legend as a status filter whose last chip stays on.
 import type { DeviceRow } from "./derive";
-import { FAN_RADIUS, markersOf, nextLegend, planNotes } from "./plan";
+import { markersOf, nextLegend, planNotes } from "./plan";
 
 let n = 0;
 function row(over: Partial<DeviceRow> = {}): DeviceRow {
@@ -30,20 +30,17 @@ function row(over: Partial<DeviceRow> = {}): DeviceRow {
 describe("markers", () => {
   test("a device with a point is drawn there, with its status", () => {
     const [m] = markersOf([row({ plan: { x: 4, y: 7 }, liveness: "silent" })]);
-    expect(m).toMatchObject({ x: 4, y: 7, status: "overdue", faded: false });
+    expect(m).toMatchObject({ x: 4, y: 7, status: "overdue", faded: false, ids: [expect.any(String)] });
   });
 
   test("devices without a point are not drawn", () => {
     expect(markersOf([row({ plan: null })])).toEqual([]);
   });
 
-  test("devices on one point fan out on a ring, the same way every time", () => {
-    const rows = [row({ id: "b", plan: { x: 20, y: 20 } }), row({ id: "a", plan: { x: 20, y: 20 } }), row({ id: "c", plan: { x: 20, y: 20 } })];
-    const once = markersOf(rows);
-    const again = markersOf([...rows].reverse());
-    expect(once).toEqual(again);
-    for (const m of once) expect(Math.hypot(m.x - 20, m.y - 20)).toBeCloseTo(FAN_RADIUS);
-    expect(new Set(once.map((m) => `${m.x.toFixed(3)},${m.y.toFixed(3)}`)).size).toBe(3);
+  test("devices on one point share one marker, the same way every time", () => {
+    const rows = [row({ id: "b", plan: { x: 20, y: 20 } }), row({ id: "a", plan: { x: 20, y: 20 } })];
+    expect(markersOf(rows)).toEqual(markersOf([...rows].reverse()));
+    expect(markersOf(rows)[0]!.ids).toEqual(["a", "b"]);
   });
 
   test("an out-of-service device is faded", () => {
@@ -52,10 +49,10 @@ describe("markers", () => {
 });
 
 describe("the legend", () => {
-  const all = ["overdue", "unknown", "unmonitored", "reporting"] as const;
+  const all = ["overdue", "unknown", "unmonitored", "reporting", "out"] as const;
 
   test("a chip toggles its status", () => {
-    expect(nextLegend([...all], "reporting")).toEqual(["overdue", "unknown", "unmonitored"]);
+    expect(nextLegend([...all], "reporting")).toEqual(["overdue", "unknown", "unmonitored", "out"]);
     expect(nextLegend(["overdue"], "reporting")).toEqual(["overdue", "reporting"]);
   });
 

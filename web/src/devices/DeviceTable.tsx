@@ -1,8 +1,9 @@
 // The devices table (§3.6, §3.7): a row is the kind mark, the name as a link, the kind in words,
 // the vendor identifier, the site, one status indicator and the labelled lead readings.
-// Space on a row opens its panel, Enter its page; a control inside a row never does either.
-import type { KeyboardEvent, ReactElement } from "react";
-import { Link, useNavigate } from "react-router-dom";
+// Space or a click on a row opens its panel, Enter or a double-click its page; a link or control
+// inside a row keeps its own keys and clicks. The page is told which list it came from.
+import type { KeyboardEvent, MouseEvent, ReactElement } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { DeviceType } from "../api/devices";
 import { links } from "../links";
 import type { Latest } from "../readings";
@@ -33,6 +34,9 @@ const COLUMNS: { key: SortKey | null; label: string }[] = [
 
 export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onSort, onOpen, now }: Props): ReactElement {
   const navigate = useNavigate();
+  const location = useLocation();
+  const list = `${location.pathname}${location.search}`;
+  const page = (id: string) => navigate(links.device(project.slug, id), { state: { list } });
   const onKey = (e: KeyboardEvent<HTMLTableRowElement>, id: string) => {
     if (e.target !== e.currentTarget) return; // a link or button inside the row has its own keys
     if (e.key === " ") {
@@ -40,9 +44,10 @@ export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onS
       onOpen(id);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      navigate(links.device(project.slug, id));
+      page(id);
     }
   };
+  const inControl = (e: MouseEvent) => (e.target as HTMLElement).closest("a, button, input, select, summary") !== null;
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Devices">
       <table className="devices">
@@ -67,15 +72,20 @@ export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onS
             <tr
               key={row.id}
               tabIndex={0}
+              data-id={row.id}
               data-out={row.inService ? undefined : "true"}
               onKeyDown={(e) => onKey(e, row.id)}
+              onClick={(e) => !inControl(e) && onOpen(row.id)}
+              onDoubleClick={(e) => !inControl(e) && page(row.id)}
               aria-label={row.name}
             >
               <td>
                 <div className="device-cell">
                   <KindMark kind={row.kind} quiet={row.liveness !== "reporting"} />
                   <div>
-                    <Link to={links.device(project.slug, row.id)}>{row.name}</Link>
+                    <Link to={links.device(project.slug, row.id)} state={{ list }}>
+                      {row.name}
+                    </Link>
                     {!row.inService && <span className="tag">Out of service</span>}
                     <div className="muted small">
                       {kindWords(row.kind)} · <span className="mono">{row.externalId}</span>

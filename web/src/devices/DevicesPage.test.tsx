@@ -204,6 +204,7 @@ describe("the devices page", () => {
     await userEvent.click(within(legend).getByRole("button", { name: /Reporting/ }));
     await userEvent.click(within(legend).getByRole("button", { name: /Unknown/ }));
     await userEvent.click(within(legend).getByRole("button", { name: /Not monitored/ }));
+    await userEvent.click(within(legend).getByRole("button", { name: /Out of service/ }));
     expect(params().get("show")).toBe("overdue");
     expect(within(legend).getByRole("button", { name: /Overdue/ })).toBeDisabled();
     const plan = screen.getByRole("group", { name: "Floor plan of Eastgate" });

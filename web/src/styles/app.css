@@ -221,7 +221,7 @@ table.devices tr[data-out="true"] { color: var(--muted); }
 .lead-reading { display: grid; gap: 6px; }
 .big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .big[data-muted="true"] { color: var(--muted); font-weight: 400; }
-.limit-bar { width: 100%; height: 12px; }
+.limit-bar { width: 100%; max-width: 360px; height: 12px; }
 .limit-track { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .limit-tick { stroke-width: 2; vector-effect: non-scaling-stroke; }
 .limit-value { stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
@@ -246,10 +246,19 @@ table.devices tr[data-out="true"] { color: var(--muted); }
 .chart-title { font-weight: 600; }
 /* Never drawn wider than its own coordinates, so its text stays the size it was set at. */
 .chart { width: 100%; max-width: 600px; height: auto; display: block; }
-.chart text { font-size: 11px; fill: var(--muted); }
+.chart text { font-size: 12px; fill: var(--muted); }
 .chart .axis { stroke: var(--border-strong); }
 .chart .series { fill: none; stroke: var(--accent); stroke-width: 2; }
 .chart[data-muted="true"] .series { stroke: var(--muted); stroke-dasharray: 4 3; }
 .chart-empty { padding: 40px 0; text-align: center; }
 .flag-note { margin: 4px 0; color: var(--warn-ink); }
 .changes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+table.devices tbody tr { cursor: pointer; }
+.status-out { color: var(--muted); }
+.marker-out circle { fill: var(--surface); stroke: var(--border-strong); stroke-width: 0.3; }
+.swatch-out { border: 1.5px dashed var(--border-strong); }
+.marker-count { font-size: 1.4px; font-weight: 700; fill: var(--on-accent); pointer-events: none; }
+.marker-unmonitored .marker-count, .marker-out .marker-count { fill: var(--ink); }
+.point-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+.point-list ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.freshness { white-space: nowrap; }

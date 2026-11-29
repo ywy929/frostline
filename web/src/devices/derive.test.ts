@@ -46,6 +46,7 @@ describe("status", () => {
     expect(statusOf(row({ liveness: "unknown", livenessReason: "never_reported" }))).toBe("unknown");
     expect(statusOf(row({ liveness: "unknown", livenessReason: "feed_down" }))).toBe("unknown");
     expect(statusOf(row({ liveness: "unknown", livenessReason: "no_expected_interval" }))).toBe("unmonitored");
+    expect(statusOf(row({ liveness: "unknown", livenessReason: "out_of_service" }))).toBe("out");
   });
 });
 

@@ -4,7 +4,7 @@
 import type { Flag } from "../readings";
 
 export type Liveness = "reporting" | "silent" | "unknown";
-export type Status = "overdue" | "unknown" | "unmonitored" | "reporting";
+export type Status = "overdue" | "unknown" | "unmonitored" | "reporting" | "out";
 
 export interface DeviceRow {
   id: string;
@@ -53,6 +53,7 @@ export const PAGE_SIZE = 50;
 export function statusOf(d: Pick<DeviceRow, "liveness" | "livenessReason">): Status {
   if (d.liveness === "reporting") return "reporting";
   if (d.liveness === "silent") return "overdue";
+  if (d.livenessReason === "out_of_service") return "out"; // not trouble: nobody expects it
   return d.livenessReason === "no_expected_interval" ? "unmonitored" : "unknown";
 }
 
@@ -131,7 +132,31 @@ export function serviceOptions(rows: readonly DeviceRow[], f: Filters): { servic
   return [...counts].map(([service, count]) => ({ service, count })).sort((a, b) => byText.compare(a.service, b.service));
 }
 
-const STATUS_RANK: Record<Status, number> = { overdue: 0, unknown: 1, unmonitored: 2, reporting: 3 };
+const STATUS_RANK: Record<Status, number> = { overdue: 0, unknown: 1, unmonitored: 2, reporting: 3, out: 4 };
+
+/** The address values the loaded data cannot honour (§2.7): unknown kinds and services, a sort,
+ * tile or service status the page does not have, a device that is not in the project, and a
+ * page past the end (moved to the last). Returns the patch that drops or corrects them. */
+export function cleanup(
+  rows: readonly DeviceRow[],
+  url: { in: string; kind: string; service: string; tile: string; sort: string; device: string; page: string },
+  pages: number,
+): Record<string, string> {
+  const patch: Record<string, string> = {};
+  const kinds = new Set(rows.flatMap((d) => (d.kind ? [d.kind] : [])));
+  const services = new Set(rows.flatMap((d) => (d.service ? [d.service] : [])));
+  const chosen = url.kind ? url.kind.split(",") : [];
+  const kept = chosen.filter((k) => kinds.has(k));
+  if (kept.length !== chosen.length) patch.kind = kept.join(",");
+  if (url.service && !services.has(url.service)) patch.service = "";
+  if (url.in && !["in", "out", "all"].includes(url.in)) patch.in = "";
+  if (url.tile && !["reporting", "attention", "mismatch"].includes(url.tile)) patch.tile = "";
+  if (url.sort && !["name", "site", "status"].includes(url.sort)) patch.sort = "";
+  if (url.device && !rows.some((d) => d.id === url.device)) patch.device = "";
+  const page = Number(url.page);
+  if (url.page && (!Number.isInteger(page) || page < 1 || page > pages)) patch.page = page > pages ? String(pages) : "";
+  return patch;
+}
 
 /** Sorted by the key, missing values last either way, ties by name then id (always ascending). */
 export function sortRows(rows: readonly DeviceRow[], key: SortKey, dir: "asc" | "desc"): DeviceRow[] {

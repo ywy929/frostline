@@ -2,6 +2,7 @@
 // fifty a page. Every filter lives in the address; a filter, search or sort change goes back to
 // page one, and the empty state names why the list is empty with the one button that undoes it.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { Freshness } from "./Freshness";
 import { useProject } from "../shell/project";
 import { useUrlState } from "../url/useUrlState";
 import { useZones } from "../api/devices";
@@ -11,6 +12,7 @@ import { FloorPlan } from "./FloorPlan";
 import { STATUSES } from "./plan";
 import {
   applyFilters,
+  cleanup,
   kindChips,
   pageOf,
   serviceOptions,
@@ -91,11 +93,39 @@ export function DevicesPage(): ReactElement {
   const counts = useMemo(() => tiles(data.rows), [data.rows]);
   const chips = useMemo(() => kindChips(data.rows, filters), [data.rows, filters.inService, filters.service]);
   const services = useMemo(() => serviceOptions(data.rows, filters), [data.rows, filters.inService, filters.service]);
+  // Kind and service come from the models: until they load, those filters wait rather than
+  // match nothing (§3.4).
+  const waiting = !data.typesReady && (filters.kinds.length > 0 || filters.service !== null);
   const shown = useMemo(
-    () => sortRows(applyFilters(data.rows, filters), sort, dir),
-    [data.rows, url.in, url.kind, url.service, url.q, url.tile, sort, dir],
+    () =>
+      sortRows(
+        applyFilters(data.rows, data.typesReady ? filters : { ...filters, kinds: [], service: null }),
+        sort,
+        dir,
+      ),
+    [data.rows, data.typesReady, url.in, url.kind, url.service, url.q, url.tile, sort, dir],
   );
   const paged = pageOf(shown, Number(url.page));
+
+  // Once the data is in, drop what it cannot honour and move a page past the end to the last.
+  const loaded = data.status.data !== undefined && data.typesReady;
+  useEffect(() => {
+    if (!loaded) return;
+    const fix = cleanup(data.rows, url, paged.pages);
+    if (Object.keys(fix).length > 0) patch(fix);
+  }, [loaded, data.rows, url.in, url.kind, url.service, url.tile, url.sort, url.device, url.page, paged.pages]);
+
+  // Closing the panel hands focus back to the row that opened it (§12.8).
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (url.device) {
+      opened.current = url.device;
+      return;
+    }
+    const id = opened.current;
+    opened.current = null;
+    if (id) document.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"]`)?.focus();
+  }, [url.device]);
   const hidden = filters.inService === "in" ? data.rows.filter((d) => !d.inService).length : 0;
 
   // A filter change goes back to page one.
@@ -109,7 +139,7 @@ export function DevicesPage(): ReactElement {
       </section>
     );
   }
-  if (data.status.isError) {
+  if (data.status.isError && data.status.data === undefined) {
     return (
       <section>
         <h1>Devices</h1>
@@ -124,6 +154,7 @@ export function DevicesPage(): ReactElement {
   const total = data.rows.length;
   const empty = (): ReactElement => {
     if (total === 0) return <p>This project has no devices.</p>;
+    if (waiting) return <p className="muted">Loading the device models before filtering by kind or service…</p>;
     if (filters.q)
       return (
         <p>
@@ -165,7 +196,16 @@ export function DevicesPage(): ReactElement {
   const open = url.device ? data.rows.find((d) => d.id === url.device) : undefined;
   return (
     <section className="devices-page" data-panel={open ? "open" : undefined}>
-      {open && <DevicePanel row={open} type={data.types.get(open.typeId)} project={project} onClose={() => patch({ device: "" })} />}
+      {open && (
+        <DevicePanel
+          row={open}
+          type={data.types.get(open.typeId)}
+          project={project}
+          decl={data.decl}
+          onRetry={data.retryReadings}
+          onClose={() => patch({ device: "" })}
+        />
+      )}
       <div className="page-head">
         <h1>Devices</h1>
         <label>
@@ -177,6 +217,7 @@ export function DevicesPage(): ReactElement {
           </select>
         </label>
         {hidden > 0 && <span className="muted small">{hidden} out of service hidden</span>}
+        <Freshness at={data.status.dataUpdatedAt} zone={project.timezone} />
         <div className="view-switch" role="group" aria-label="View">
           <button type="button" aria-pressed={url.view !== "plan"} onClick={() => patch({ view: "table" })}>
             Table
@@ -226,6 +267,22 @@ export function DevicesPage(): ReactElement {
         )}
       </div>
 
+      {data.statusStale && (
+        <p role="alert" className="notice">
+          The devices could not be refreshed. What you see is the last good read.{" "}
+          <button type="button" onClick={() => void data.status.refetch()}>
+            Retry
+          </button>
+        </p>
+      )}
+      {data.readingsStale && (
+        <p role="alert" className="notice">
+          The readings could not be refreshed. What you see is the last good read.{" "}
+          <button type="button" onClick={data.retryReadings}>
+            Retry
+          </button>
+        </p>
+      )}
       {data.decl === "failed" && (
         <p role="alert" className="notice">
           The readings could not be loaded.{" "}

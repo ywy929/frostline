@@ -2,7 +2,7 @@
 // metres. Zones are rooms; each device is a focusable marker in its status's colour; the legend
 // is the filter and its last active chip stays on. The view always shows the whole plan, so a
 // poll never moves it.
-import type { KeyboardEvent, ReactElement } from "react";
+import { useState, type KeyboardEvent, type ReactElement } from "react";
 import type { ZonePlan } from "../api/devices";
 import { STATUS_WORDS } from "./Status";
 import { statusOf as statusOfRow, type DeviceRow, type Status } from "./derive";
@@ -24,11 +24,15 @@ export function FloorPlan({ rows, zones, size, name, legend, onLegend, onOpen }:
   const shown = rows.filter((d) => legend.includes(statusOfRow(d)));
   const markers = markersOf(shown);
   const notes = planNotes(rows);
+  // A point holding several devices lists them; one device opens straight away.
+  const [point, setPoint] = useState<string | null>(null);
+  const chosen = markers.find((m) => m.ids[0] === point) ?? null;
   if (!size) return <p>This project has no floor plan yet.</p>;
-  const key = (e: KeyboardEvent<SVGGElement>, id: string) => {
+  const activate = (ids: string[]) => (ids.length === 1 ? onOpen(ids[0]!) : setPoint(ids[0]!));
+  const key = (e: KeyboardEvent<SVGGElement>, ids: string[]) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onOpen(id);
+      activate(ids);
     }
   };
   return (
@@ -65,19 +69,44 @@ export function FloorPlan({ rows, zones, size, name, legend, onLegend, onOpen }:
         )}
         {markers.map((m) => (
           <g
-            key={m.id}
+            key={m.ids[0]}
             className={`marker marker-${m.status}`}
             data-faded={m.faded ? "true" : undefined}
             role="button"
             tabIndex={0}
-            aria-label={`${m.name}, ${STATUS_WORDS[m.status]}${m.faded ? ", out of service" : ""}`}
-            onClick={() => onOpen(m.id)}
-            onKeyDown={(e) => key(e, m.id)}
+            aria-label={
+              m.ids.length === 1
+                ? `${m.names[0]}, ${STATUS_WORDS[m.status]}${m.faded ? ", out of service" : ""}`
+                : `${m.ids.length} devices here, the worst ${STATUS_WORDS[m.status]}`
+            }
+            onClick={() => activate(m.ids)}
+            onKeyDown={(e) => key(e, m.ids)}
           >
-            <circle cx={m.x} cy={m.y} r={R} />
+            <circle cx={m.x} cy={m.y} r={m.ids.length > 1 ? R * 1.4 : R} />
+            {m.ids.length > 1 && (
+              <text className="marker-count" x={m.x} y={m.y + 0.6} textAnchor="middle">
+                {m.ids.length}
+              </text>
+            )}
           </g>
         ))}
       </svg>
+      {chosen && (
+        <div className="point-list" role="group" aria-label="Devices at this point">
+          <ul>
+            {chosen.ids.map((id, i) => (
+              <li key={id}>
+                <button type="button" onClick={() => onOpen(id)}>
+                  {chosen.names[i]}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setPoint(null)}>
+            Close
+          </button>
+        </div>
+      )}
       <figcaption className="muted small">
         {notes.unlocated > 0 && <span>{notes.unlocated} devices have no place on the plan. </span>}
         {notes.fadedShown && <span>Out-of-service devices are faded.</span>}

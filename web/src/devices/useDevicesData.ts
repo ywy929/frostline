@@ -21,19 +21,27 @@ export function useDevicesData(project: Project) {
     [status.data, types.data, latest.data, expected.data],
   );
 
+  // A failed poll after a good load keeps the last good data and says so (§3.22); only a read
+  // that never succeeded leaves the readings "not loaded".
   const failed = (e: unknown) => (e instanceof ApiError && e.status === 403 ? "forbidden" : "failed");
-  const decl: DeclState = types.isPending
-    ? "loading"
-    : types.isError
-      ? failed(types.error)
-      : latest.isError
-        ? failed(latest.error)
-        : latest.isPending && ids.length > 0
-          ? "loading"
-          : "ready";
+  const decl: DeclState =
+    types.data === undefined
+      ? types.isError
+        ? failed(types.error)
+        : "loading"
+      : latest.data === undefined && ids.length > 0
+        ? latest.isError
+          ? failed(latest.error)
+          : "loading"
+        : "ready";
+  const readingsStale = decl === "ready" && (types.isError || latest.isError);
 
   return {
     status,
+    /** The status read failed after a good load: the rows are the last good ones. */
+    statusStale: status.isError && status.data !== undefined,
+    readingsStale,
+    typesReady: types.data !== undefined,
     rows,
     types: types.data ?? new Map(),
     latest: latest.data ?? new Map(),

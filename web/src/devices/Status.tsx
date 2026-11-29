@@ -9,6 +9,7 @@ export const STATUS_WORDS: Record<Status, string> = {
   overdue: "Overdue",
   unknown: "Unknown",
   unmonitored: "Not monitored",
+  out: "Out of service",
 };
 
 export function reasonText(row: Pick<DeviceRow, "livenessReason" | "lastReportAt">, extra: { pullFailures?: number | null } = {}): string | null {
@@ -31,6 +32,7 @@ export function reasonText(row: Pick<DeviceRow, "livenessReason" | "lastReportAt
 export function StatusIndicator({ row }: { row: DeviceRow }): ReactElement {
   const s = statusOf(row);
   const words = STATUS_WORDS[s];
+  if (s === "out") return <span className="status status-out">{words}</span>;
   if (s === "reporting") {
     return (
       <span className="status status-ok">
@@ -42,7 +44,7 @@ export function StatusIndicator({ row }: { row: DeviceRow }): ReactElement {
 }
 
 export function StatusLine({ row, zone, now }: { row: DeviceRow; zone: string; now: Date }): ReactElement {
-  const reason = reasonText(row);
+  const reason = reasonText(row, { pullFailures: row.settings?.pullFailures ?? null });
   const last = row.lastReportAt ? formatTime(row.lastReportAt, zone, now) : null;
   return (
     <span className="status-line muted">

@@ -2,7 +2,7 @@
 // address), any number of numeric sensors each drawn as its own titled chart (the selection
 // never goes empty), the sensors' flags, and the change history fifty a page.
 import { useState, type ReactElement } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useAggregate, useChanges, useHistory, type ChangeRow, type DeviceType } from "../api/devices";
 import { links } from "../links";
 import { leadChannels, type ChannelDecl } from "../readings";
@@ -14,15 +14,15 @@ import { RANGES, rangeOf, type RangeKey } from "./charts";
 import type { DeviceRow } from "./derive";
 import { LineChart } from "./LineChart";
 import { kindWords } from "./marks";
-import { settingsText } from "./settings";
-import { StatusIndicator, StatusLine } from "./Status";
+import { DeviceSummary } from "./DeviceSummary";
+import type { DeclState } from "./Readings";
 import { useDevicesData } from "./useDevicesData";
 
 const numeric = (c: ChannelDecl) => c.dataType === "number" || c.dataType === "integer";
 
 function ChartCard({ row, channel, range, project }: { row: DeviceRow; channel: ChannelDecl; range: RangeKey; project: { id: string; timezone: string } }): ReactElement {
   const r = rangeOf(range, new Date());
-  const raw = useHistory(row.id, channel.key, r.from, r.to, r.bucket === null);
+  const raw = useHistory(row.id, channel.key, 30, r.bucket === null);
   const agg = useAggregate(project.id, row.id, channel.key, r.bucket ?? "hour", r.from, r.to, r.bucket !== null);
   const q = r.bucket === null ? raw : agg;
   const label = channel.label || channel.key;
@@ -35,6 +35,7 @@ function ChartCard({ row, channel, range, project }: { row: DeviceRow; channel: 
       zone={project.timezone}
       daily={r.bucket === "day"}
       flag={flag}
+      domain={{ from: r.from, to: r.to }}
       loading={q.isPending}
       failed={q.isError}
       neverNegative={channel.runningTotal === true || channel.quantity === "energy" || channel.quantity === "power"}
@@ -51,7 +52,7 @@ function valueText(v: unknown): string {
   return String(v);
 }
 
-function History({ deviceId, zone }: { deviceId: string; zone: string }): ReactElement {
+function History({ deviceId, zone, zoneNames, labels }: { deviceId: string; zone: string; zoneNames: ReadonlyMap<string, string>; labels: ReadonlyMap<string, string> }): ReactElement {
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const q = useChanges(deviceId, cursors.at(-1) ?? null);
   return (
@@ -69,11 +70,12 @@ function History({ deviceId, zone }: { deviceId: string; zone: string }): ReactE
         <ul className="changes">
           {q.data.items.map((c: ChangeRow) => {
             const at = formatTime(c.at, zone);
-            const what = c.entity === "channel_flag" ? `Flag on ${c.field}` : (FIELD[c.field] ?? c.field);
+            const what = c.entity === "channel_flag" ? `Flag on ${labels.get(c.field) ?? "a sensor"}` : (FIELD[c.field] ?? "A setting");
+            const show = (v: unknown) => (c.field === "zoneId" && typeof v === "string" ? (zoneNames.get(v) ?? "another site") : valueText(v));
             return (
               <li key={c.id}>
                 <span>
-                  {what}: {valueText(c.before)} → {valueText(c.after)}
+                  {what}: {show(c.before)} → {show(c.after)}
                 </span>
                 <span className="muted small" title={at.title}>
                   {" "}
@@ -97,9 +99,22 @@ function History({ deviceId, zone }: { deviceId: string; zone: string }): ReactE
   );
 }
 
-function Detail({ row, type }: { row: DeviceRow; type: DeviceType | undefined }): ReactElement {
+interface DetailProps {
+  row: DeviceRow;
+  type: DeviceType | undefined;
+  rows: readonly DeviceRow[];
+  decl: DeclState;
+  onRetry: () => void;
+}
+
+function Detail({ row, type, rows, decl, onRetry }: DetailProps): ReactElement {
   const project = useProject()!;
+  const location = useLocation();
   usePageTitle(row.name);
+  // Back to the list exactly as it was left (§2.6), when the page was reached from it.
+  const list = (location.state as { list?: string } | null)?.list ?? links.project(project.slug, "devices");
+  const zoneNames = new Map(rows.flatMap((d) => (d.zone ? [[d.zone.id, d.zone.name] as const] : [])));
+  const labels = new Map((type?.channels ?? []).map((c) => [c.key, c.label || c.key]));
   const charted = (type?.channels ?? []).filter(numeric);
   const fallback = (type ? leadChannels(type) : []).filter(numeric)[0] ?? charted[0];
   const [url, patch] = useUrlState({ range: "24h", ch: fallback?.key ?? "" });
@@ -114,19 +129,20 @@ function Detail({ row, type }: { row: DeviceRow; type: DeviceType | undefined })
   return (
     <section className="device-page">
       <p className="small">
-        <Link to={links.project(project.slug, "devices")}>Devices</Link>
+        <Link to={list}>Devices</Link>
       </p>
       <h1>{row.name}</h1>
       <p className="muted small">
         {kindWords(row.kind)} · <span className="mono">{row.externalId}</span>
-        {row.zone ? ` · ${row.zone.name}` : ""}
+        {row.zone && (
+          <>
+            {" · "}
+            <Link to={links.site(project.slug, row.zone.id)}>{row.zone.name}</Link>
+          </>
+        )}
       </p>
-      <div className="card">
-        <StatusIndicator row={row} />
-        <div className="small">
-          <StatusLine row={row} zone={project.timezone} now={now} />
-        </div>
-        <p className="small muted">{settingsText(row)}</p>
+      <div className="card summary-card">
+        <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} />
       </div>
       <div className="chart-controls">
         <div className="view-switch" role="group" aria-label="Range">
@@ -161,7 +177,7 @@ function Detail({ row, type }: { row: DeviceRow; type: DeviceType | undefined })
           <ChartCard key={key} row={row} channel={charted.find((c) => c.key === key)!} range={range} project={project} />
         ))}
       </div>
-      <History deviceId={row.id} zone={project.timezone} />
+      <History key={row.id} deviceId={row.id} zone={project.timezone} zoneNames={zoneNames} labels={labels} />
     </section>
   );
 }
@@ -171,6 +187,17 @@ export function DevicePage(): ReactElement {
   const { deviceId } = useParams();
   const data = useDevicesData(project);
   if (data.status.isPending) return <section aria-busy="true" />;
+  if (data.status.data === undefined) {
+    return (
+      <section>
+        <h1>Device</h1>
+        <p role="alert">The device could not be loaded.</p>
+        <button type="button" onClick={() => void data.status.refetch()}>
+          Retry
+        </button>
+      </section>
+    );
+  }
   const row = data.rows.find((d) => d.id === deviceId);
   if (!row) {
     return (
@@ -182,5 +209,5 @@ export function DevicePage(): ReactElement {
       </section>
     );
   }
-  return <Detail row={row} type={data.types.get(row.typeId)} />;
+  return <Detail row={row} type={data.types.get(row.typeId)} rows={data.rows} decl={data.decl} onRetry={data.retryReadings} />;
 }

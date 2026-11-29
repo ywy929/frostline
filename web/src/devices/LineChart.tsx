@@ -21,6 +21,7 @@ export function LineChart({
   failed,
   neverNegative,
   spark,
+  domain,
 }: {
   title: string;
   points: Point[];
@@ -32,10 +33,20 @@ export function LineChart({
   failed?: boolean;
   neverNegative?: boolean;
   spark?: boolean;
+  /** The range the title names: the x-axis spans it, not just the data (§3.15). */
+  domain?: { from: string; to: string };
 }): ReactElement {
+  if (domain) {
+    const from = new Date(domain.from).getTime();
+    const to = new Date(domain.to).getTime();
+    points = points.filter((p) => {
+      const t = new Date(p.t).getTime();
+      return t >= from && t <= to;
+    });
+  }
   const axis = fitAxis(points.map((p) => p.v), { neverNegative });
-  const t0 = points.length ? new Date(points[0]!.t).getTime() : 0;
-  const t1 = points.length ? new Date(points.at(-1)!.t).getTime() : 1;
+  const t0 = domain ? new Date(domain.from).getTime() : points.length ? new Date(points[0]!.t).getTime() : 0;
+  const t1 = domain ? new Date(domain.to).getTime() : points.length ? new Date(points.at(-1)!.t).getTime() : 1;
   const w = spark ? 160 : W;
   const h = spark ? 32 : H;
   const pad = spark ? { left: 0, right: 0, top: 2, bottom: 2 } : PAD;

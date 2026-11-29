@@ -1,14 +1,15 @@
 // The floor plan's pure parts (§3.18): the same filtered list as the table, drawn at plan
-// points in metres. Devices on one point fan out on a ring, ordered by id, so a poll never
-// moves a marker.
+// points in metres. Devices on one mounting point share one marker in the worst status of
+// those in service; a point holding only out-of-service devices is faded.
 import { statusOf, type DeviceRow, type Status } from "./derive";
 
-export const FAN_RADIUS = 1.5;
-export const STATUSES: Status[] = ["overdue", "unknown", "unmonitored", "reporting"];
+export const STATUSES: Status[] = ["overdue", "unknown", "unmonitored", "reporting", "out"];
+const WORST: Status[] = ["overdue", "unknown", "reporting", "unmonitored", "out"];
 
 export interface Marker {
-  id: string;
-  name: string;
+  /** The point's devices, ordered by id. */
+  ids: string[];
+  names: string[];
   x: number;
   y: number;
   status: Status;
@@ -25,20 +26,19 @@ export function markersOf(rows: readonly DeviceRow[]): Marker[] {
   const out: Marker[] = [];
   for (const group of byPoint.values()) {
     const sorted = [...group].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    sorted.forEach((d, i) => {
-      const angle = sorted.length === 1 ? 0 : (2 * Math.PI * i) / sorted.length - Math.PI / 2;
-      const r = sorted.length === 1 ? 0 : FAN_RADIUS;
-      out.push({
-        id: d.id,
-        name: d.name,
-        x: d.plan!.x + r * Math.cos(angle),
-        y: d.plan!.y + r * Math.sin(angle),
-        status: statusOf(d),
-        faded: !d.inService,
-      });
+    const live = sorted.filter((d) => d.inService);
+    const pool = live.length > 0 ? live : sorted;
+    const status = WORST.find((s) => pool.some((d) => statusOf(d) === s)) ?? "unknown";
+    out.push({
+      ids: sorted.map((d) => d.id),
+      names: sorted.map((d) => d.name),
+      x: sorted[0]!.plan!.x,
+      y: sorted[0]!.plan!.y,
+      status,
+      faded: live.length === 0,
     });
   }
-  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return out.sort((a, b) => (a.ids[0]! < b.ids[0]! ? -1 : 1));
 }
 
 /** The legend is the filter; the last active chip stays on. */

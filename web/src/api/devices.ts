@@ -173,6 +173,13 @@ export function rowsOf(
   });
 }
 
+/** A short key for a list of ids: any change of membership or order changes it. */
+function idsKey(ids: readonly string[]): string {
+  let h = 2166136261;
+  for (const id of ids) for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return `${ids.length}:${(h >>> 0).toString(36)}`;
+}
+
 function useTenant(): string {
   return useSession().tenant?.slug ?? "unknown";
 }
@@ -202,7 +209,7 @@ export function useLatest(projectId: string | undefined, ids: readonly string[])
   const api = useSessionStore().api;
   const tenant = useTenant();
   return useQuery({
-    queryKey: ["latest", tenant, projectId, ids.length, ids[0], ids.at(-1)],
+    queryKey: ["latest", tenant, projectId, idsKey(ids)],
     queryFn: () => fetchLatest(api, ids),
     enabled: projectId !== undefined && ids.length > 0,
     refetchInterval: INTERVALS.list,
@@ -271,14 +278,22 @@ export function useDeviceLatest(deviceId: string | undefined) {
   });
 }
 
-/** Raw samples of one channel (the 30-minute view and the sparkline), polled every 5 s. */
-export function useHistory(deviceId: string, key: string, from: string, to: string, enabled = true) {
+/** Raw samples of one channel over the last ``minutes`` (the 30-minute view and the sparkline),
+ * polled every 5 s. The window is taken when each read starts, so every poll moves it. */
+export function useHistory(deviceId: string, key: string, minutes: number, enabled = true) {
   const api = useSessionStore().api;
   const tenant = useTenant();
   return useQuery({
-    queryKey: ["history", tenant, deviceId, key, from.slice(0, 16)],
+    queryKey: ["history", tenant, deviceId, key, minutes],
     queryFn: async () => {
-      const r = await api.get<{ items: { ts: string; value: unknown }[] }>(`/api/v1/devices/${deviceId}/telemetry`, { key, from, to, limit: 1000 });
+      const to = new Date();
+      const from = new Date(to.getTime() - minutes * 60_000);
+      const r = await api.get<{ items: { ts: string; value: unknown }[] }>(`/api/v1/devices/${deviceId}/telemetry`, {
+        key,
+        from: from.toISOString(),
+        to: to.toISOString(),
+        limit: 1000,
+      });
       return r.items.flatMap((p): Point[] => (typeof p.value === "number" ? [{ t: p.ts, v: p.value }] : []));
     },
     enabled,

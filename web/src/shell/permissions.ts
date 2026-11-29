@@ -31,7 +31,20 @@ export function permittedPages(p: Permissions): PageDef[] {
   return PAGES.filter((page) => p.has(...page.scopes));
 }
 
-/** A sentence that names the access a disabled action needs. */
+const SCOPE_WORDS: Record<string, string> = {
+  "alarms:read": "view events",
+  "alarms:write": "act on alarms",
+  "commands:write": "send commands",
+  "control:arm": "lock and unlock a project",
+  "hierarchy:read": "view sites and devices",
+  "hierarchy:write": "change devices",
+  "schedules:write": "change schedules",
+  "telemetry:read": "view readings",
+};
+
+/** A sentence that names, in plain words, the access a page or action needs. */
 export function needs(scopes: string[]): string {
-  return `Needs the ${scopes.join(" and ")} permission${scopes.length > 1 ? "s" : ""}.`;
+  const words = scopes.map((s) => SCOPE_WORDS[s] ?? s);
+  const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0];
+  return `Needs permission to ${list}.`;
 }

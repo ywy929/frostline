@@ -59,7 +59,7 @@ describe("the shell", () => {
     expect(within(bar).getByLabelText("Project")).toHaveValue("eastgate");
     expect(within(bar).getByText("Unlocked")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tooling" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Vendors" }));
+    await userEvent.click(screen.getByRole("link", { name: "Vendors" }));
     await waitFor(() => expect(path()).toBe("/vendors"));
     expect(screen.queryByRole("region", { name: "Project" })).toBeNull();
   });
@@ -92,7 +92,7 @@ describe("the shell", () => {
   test("a page without its scopes is absent from navigation and its address says so", async () => {
     await renderApp("/p/eastgate/events", { scopes: ["hierarchy:read", "telemetry:read"] });
     expect(await screen.findByRole("heading", { name: "You do not have access to this page" })).toBeInTheDocument();
-    expect(screen.getByText(/alarms:read/)).toBeInTheDocument();
+    expect(screen.getByText("Needs permission to view events.")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Operations" });
     expect(within(nav).queryByRole("link", { name: "Events" })).toBeNull();
     expect(within(nav).getByRole("link", { name: "Devices" })).toBeInTheDocument();
@@ -123,15 +123,15 @@ describe("the shell", () => {
     await renderApp("/p/eastgate/devices");
     const account = await screen.findByRole("button", { name: /Account/ });
     await userEvent.click(account);
-    expect(screen.getByRole("menuitem", { name: /Harbour Foods/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Switch to Harbour Foods/ })).toBeInTheDocument();
   });
 
   test("with one tenant there is no switcher", async () => {
     await renderApp("/p/eastgate/devices", { tenants: 1 });
     const account = await screen.findByRole("button", { name: /Account/ });
     await userEvent.click(account);
-    expect(screen.queryByRole("menuitem", { name: /Harbour Foods/ })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Switch to Harbour Foods/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
   test("every page sets the tab title as page, project, product", async () => {
@@ -147,8 +147,8 @@ describe("the shell", () => {
       expect(await screen.findByRole("button", { name: "Menu" })).toBeInTheDocument();
       expect(screen.queryByRole("navigation", { name: "Operations" })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Menu" }));
-      expect(screen.getByRole("menuitem", { name: "Devices" })).toBeInTheDocument();
-      expect(screen.getByRole("menuitem", { name: "Vendors" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Devices" })).toHaveAttribute("href", "/p/eastgate/devices");
+      expect(screen.getByRole("link", { name: "Vendors" })).toHaveAttribute("href", "/vendors");
     } finally {
       window.matchMedia = original;
     }

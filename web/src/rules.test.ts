@@ -21,15 +21,19 @@ const offenders = (pattern: RegExp, allowed: string[]) =>
 
 describe("rules", () => {
   test("no colour outside the tokens", () => {
-    expect(offenders(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/, ["styles/tokens.css"])).toEqual([]);
+    const literal = /#[0-9a-fA-F]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(/;
+    const named =
+      /(color|background|border[\w-]*|fill|stroke|outline[\w-]*|shadow)\s*:\s*["']?(red|white|black|blue|green|gr[ae]y|orange|yellow|purple|pink|brown|navy|teal|silver|gold|maroon|lime|aqua|fuchsia|olive|crimson|tomato)\b/i;
+    expect(offenders(literal, ["styles/tokens.css"])).toEqual([]);
+    expect(offenders(named, ["styles/tokens.css"])).toEqual([]);
   });
 
   test("no direct storage access outside the storage module", () => {
     expect(offenders(/\b(localStorage|sessionStorage|indexedDB)\b/, ["session/storage.ts"])).toEqual([]);
   });
 
-  test("no fetch outside the client", () => {
-    expect(offenders(/\bfetch\(/, ["api/client.ts"])).toEqual([]);
+  test("no request outside the client", () => {
+    expect(offenders(/\bfetch\(|XMLHttpRequest|sendBeacon|\bEventSource\b|\bWebSocket\b/, ["api/client.ts"])).toEqual([]);
   });
 
   test("the tab title is set in one place for pages, and by sign-in", () => {
@@ -38,7 +42,16 @@ describe("rules", () => {
 
   test("every page route goes through the gate that checks access and sets the title", () => {
     const app = readFileSync(join(SRC, "App.tsx"), "utf-8");
-    expect(app.match(/<PageGate def=\{p\}>/g)).toHaveLength(2);
+    const routes = app.match(/PAGES\.filter\(/g)?.length ?? 0;
+    const gated = app.match(/<PageGate def=\{p\}>/g)?.length ?? 0;
+    expect(routes).toBeGreaterThan(0);
+    expect(gated).toBe(routes);
+    // No other route element draws a page without the gate or a title.
+    for (const m of app.matchAll(/<Route [^\n]*?element=\{(.*?)\}\s*\/>/g)) {
+      const element = m[1] ?? "";
+      if (/Navigate|Layout|Landing|SignIn|PageGate|Content/.test(element)) continue;
+      expect(element, "a route drawing a page without a title").toMatch(/Titled/);
+    }
   });
 
   test("entity addresses are written in one module", () => {

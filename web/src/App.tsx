@@ -5,7 +5,7 @@ import { Placeholder } from "./pages/Placeholder";
 import { SignIn } from "./pages/SignIn";
 import { SessionProvider, useSession } from "./session/SessionProvider";
 import type { SessionStore } from "./session/session";
-import { Landing, PageGate, ProjectLayout, TenantLayout } from "./shell/Layouts";
+import { Landing, PageGate, ProjectLayout, TenantLayout, Titled } from "./shell/Layouts";
 import { PAGES } from "./shell/pages";
 
 export function Providers({ store, queries, children }: { store: SessionStore; queries: QueryClient; children: ReactNode }): ReactElement {
@@ -26,6 +26,13 @@ const CONTENT: Record<string, () => ReactElement> = Object.fromEntries(
 export function AppRoutes(): ReactElement {
   const session = useSession();
   if (session.status === "restoring") return <main className="page" aria-busy="true" />;
+  if (session.status === "switching") {
+    return (
+      <main className="page" aria-busy="true">
+        <p role="status">Switching tenant…</p>
+      </main>
+    );
+  }
   if (session.status !== "signed-in") {
     return (
       <Routes>
@@ -43,7 +50,7 @@ export function AppRoutes(): ReactElement {
           const Content = CONTENT[p.key]!;
           return <Route key={p.key} path={`${p.key}/*`} element={<PageGate def={p}><Content /></PageGate>} />;
         })}
-        <Route path="*" element={<Placeholder title="Not found" />} />
+        <Route path="*" element={<><Titled label="Not found" /><Placeholder title="Not found" /></>} />
       </Route>
       <Route element={<TenantLayout />}>
         {PAGES.filter((p) => p.scope === "tenant").map((p) => {

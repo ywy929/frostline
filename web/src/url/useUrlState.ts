@@ -4,15 +4,20 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+/**
+ * The search as last written, shared by every hook in the app: two hooks patched in one handler
+ * both land, because the second builds on the first's write, not on its render's stale copy.
+ * It is good only while the location it was written from is still current.
+ */
+let pending: { key: string; search: string } | null = null;
+
 export function useUrlState<T extends Record<string, string>>(
   defaults: T,
 ): [T, (patch: Partial<Record<keyof T, string>>) => void] {
   const location = useLocation();
   const navigate = useNavigate();
-  // The search as last written, so a second patch in the same handler builds on the first
-  // rather than on the render's stale copy.
-  const latest = useRef(location.search);
-  latest.current = location.search;
+  const here = useRef({ key: location.key, search: location.search });
+  here.current = { key: location.key, search: location.search };
   const defaultsRef = useRef(defaults);
   defaultsRef.current = defaults;
 
@@ -28,14 +33,15 @@ export function useUrlState<T extends Record<string, string>>(
 
   const patch = useCallback(
     (changes: Partial<Record<keyof T, string>>) => {
-      const params = new URLSearchParams(latest.current);
+      const base = pending && pending.key === here.current.key ? pending.search : here.current.search;
+      const params = new URLSearchParams(base);
       for (const [key, value] of Object.entries(changes) as [string, string | undefined][]) {
         const fallback = defaultsRef.current[key];
         if (value === undefined || value.trim() === "" || value === fallback) params.delete(key);
         else params.set(key, value);
       }
       const search = params.toString() ? `?${params.toString()}` : "";
-      latest.current = search;
+      pending = { key: here.current.key, search };
       navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true });
     },
     [navigate, location.pathname, location.hash],

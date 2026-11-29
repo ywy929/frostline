@@ -1,5 +1,5 @@
 // Signing in, and choosing a tenant when the account has several.
-import { useEffect, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
 import { useSession, useSessionStore } from "../session/SessionProvider";
 
 export function SignIn(): ReactElement {
@@ -7,6 +7,11 @@ export function SignIn(): ReactElement {
   const state = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const picker = useRef<HTMLLegendElement>(null);
+  // The form gives way to the picker: focus goes to the picker's question, not to the page.
+  useEffect(() => {
+    if (state.status === "choosing") picker.current?.focus();
+  }, [state.status]);
   useEffect(() => {
     document.title = "Sign in · frostline";
   }, []);
@@ -21,7 +26,9 @@ export function SignIn(): ReactElement {
       {state.notice && <p className="notice">{state.notice}</p>}
       {state.status === "choosing" ? (
         <fieldset role="group" aria-label="Choose a tenant">
-          <legend>This account belongs to several tenants. Choose one.</legend>
+          <legend ref={picker} tabIndex={-1}>
+            This account belongs to several tenants. Choose one.
+          </legend>
           {state.choices?.map((slug) => (
             <button key={slug} type="button" onClick={() => void store.choose(slug)}>
               {slug}

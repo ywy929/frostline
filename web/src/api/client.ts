@@ -45,7 +45,9 @@ export function createClient({
   fetchImpl?: typeof fetch;
   session: SessionPort;
 }): Api {
-  let signingOut = false;
+  // The token a 401 already signed out, so many calls refused at once sign out once, and the
+  // next token's expiry signs out again.
+  let signedOutFor: string | null = null;
 
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers = new Headers({ accept: "application/json" });
@@ -62,11 +64,9 @@ export function createClient({
     } catch {
       throw new ApiError(0, "network", "Could not reach the server");
     }
-    if (r.status === 401 && token) {
-      if (!signingOut) {
-        signingOut = true;
-        session.signOut("expired");
-      }
+    if (r.status === 401 && token && token !== signedOutFor) {
+      signedOutFor = token;
+      session.signOut("expired");
     }
     if (!r.ok) {
       const envelope = (await r.json().catch(() => null)) as {

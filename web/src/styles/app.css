@@ -15,15 +15,17 @@ button, input, select { font: inherit; color: inherit; }
 
 .app-header {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 16px;
-  min-height: 48px;
+  height: 48px;
   padding: 0 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .brand { font-weight: 700; text-decoration: none; color: var(--ink); }
-.nav-ops { display: flex; gap: 4px; min-width: 0; }
+/* The links never wrap; if they ever outgrow the row, the row scrolls inside itself, never the page. */
+.nav-ops { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav-ops a {
   padding: 6px 10px;
   border-radius: 6px;
@@ -35,36 +37,46 @@ button, input, select { font: inherit; color: inherit; }
 .spacer { flex: 1; }
 .clock { font-variant-numeric: tabular-nums; color: var(--muted); }
 
-.menu { position: relative; }
-.menu > button, .page button, .project-bar select {
+.disclosure { position: relative; flex: none; }
+.disclosure > button, .page button, .project-bar select {
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--surface);
   cursor: pointer;
 }
-.menu-list {
+/* One fixed row whatever the tenant's name: the label truncates, the full name is its title. */
+.disclosure > button { max-width: 16em; white-space: nowrap; }
+.disclosure > button .label { display: block; overflow: hidden; text-overflow: ellipsis; }
+.disclosure-list {
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
   z-index: 10;
   display: grid;
   min-width: 200px;
+  margin: 0;
   padding: 4px;
+  list-style: none;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 8px;
 }
-.menu-list [role="menuitem"] {
+.disclosure-list[hidden] { display: none; }
+.disclosure-list a, .disclosure-list button {
+  display: block;
+  width: 100%;
   padding: 8px 10px;
   border: 0;
   border-radius: 6px;
   background: transparent;
+  color: var(--ink);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
-.menu-list [role="menuitem"]:hover { background: var(--row-hover); }
+.disclosure-list a:hover, .disclosure-list button:hover, .disclosure-list a.active { background: var(--row-hover); }
 
 .project-bar {
   display: flex;
@@ -89,3 +101,10 @@ button, input, select { font: inherit; color: inherit; }
 .sign-in button { padding: 8px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .sign-in [role="alert"] { color: var(--bad-ink); margin: 0; }
 .notice { color: var(--warn-ink); }
+
+/* A phone: the same one row, tighter; the account label shortens further. */
+@media (max-width: 639px) {
+  .app-header { gap: 8px; padding: 0 8px; }
+  .disclosure > button { max-width: 7em; padding: 4px 8px; }
+  .disclosure-list { position: fixed; left: 8px; right: 8px; top: 52px; }
+}

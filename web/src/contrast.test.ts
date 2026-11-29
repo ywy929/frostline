@@ -12,7 +12,9 @@ function block(selector: string): Record<string, string> {
   const start = css.indexOf(selector);
   if (start < 0) throw new Error(`no block ${selector}`);
   const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
-  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!]));
+  const found = Object.fromEntries([...body.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!]));
+  if (Object.keys(found).length < 20) throw new Error(`the ${selector} block has too few colours`);
+  return found;
 }
 
 function luminance(hex: string): number {
@@ -30,7 +32,7 @@ export function ratio(a: string, b: string): number {
 
 const TEXT: [string, string][] = [
   ["ink", "bg"], ["ink", "surface"], ["muted", "bg"], ["muted", "surface"],
-  ["accent", "surface"], ["on-accent", "accent"],
+  ["accent", "surface"], ["accent", "bg"], ["on-accent", "accent"], ["ink", "row-hover"],
   ["bad-ink", "surface"], ["warn-ink", "surface"], ["good-ink", "surface"], ["info-ink", "surface"],
   ["sample-ink", "sample-bg"], ["register-ink", "register-bg"],
 ];
@@ -42,7 +44,8 @@ const MARKS: [string, string][] = [
 
 describe.each([
   ["light", ":root {"],
-  ["dark", ':root[data-theme="dark"]'],
+  ["dark, chosen", ':root[data-theme="dark"]'],
+  ["dark, from the system", ':root:not([data-theme="light"])'],
 ])("tokens, %s", (_name, selector) => {
   const t = block(selector);
   test("text pairs meet 4.5:1", () => {

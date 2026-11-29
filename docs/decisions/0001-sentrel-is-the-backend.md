@@ -2,7 +2,7 @@
 
 **Context.** The console needed a platform that holds devices, readings, alarms and commands for several tenants. sentrel, by the same author, already did, and it had no client of its own beyond a small demo page.
 
-**Decision.** frostline has no backend. Everything it shows comes from sentrel's public API, through one request client. Where the console needed more, sentrel gained it on its `dashboard-api` branch, each addition with its own tests and permission refusals:
+**Decision.** frostline has no backend. Everything it shows comes from sentrel's public API, through one request client. Where the console needed more, sentrel gained it (first on a branch, since merged), each addition with its own tests and permission refusals:
 - presentation declarations;
 - aggregated history;
 - plan coordinates;

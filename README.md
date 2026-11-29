@@ -6,7 +6,7 @@ An operations console for cold-chain warehouses. Operators, field crews and the 
 - change what the equipment does;
 - account for its energy month by month.
 
-frostline has no backend of its own. It is a pure client of sentrel, an IoT platform by the same author. Where the console needed something sentrel did not have, sentrel gained it on its `dashboard-api` branch, with its own tests:
+frostline has no backend of its own. It is a pure client of [sentrel](https://github.com/ywy929/sentrel), an IoT platform by the same author. Where the console needed something sentrel did not have, sentrel gained it, each addition with its own tests (they are listed in sentrel's changelog):
 - presentation declarations on device types;
 - aggregated history;
 - plan coordinates;
@@ -26,10 +26,15 @@ The aim is a console that tells the truth:
 
 frostline runs beside sentrel's demo. Both listen on 127.0.0.1 only.
 
-sentrel is a separate repository by the same author, and it is not published yet. The console needs its `dashboard-api` branch, which carries the additions listed above. Without it, the console signs in to nothing and says it could not reach the server.
+sentrel is a separate repository. Clone it beside this one, so the two checkouts are siblings (the browser tests look for `../sentrel`). Without sentrel running, the console signs in to nothing and says it could not reach the server.
 
 ```sh
-# 1. sentrel, from its own checkout on the dashboard-api branch: the demo with Eastgate,
+git clone https://github.com/ywy929/sentrel.git
+git clone https://github.com/ywy929/frostline.git
+```
+
+```sh
+# 1. sentrel, from its checkout: the demo with Eastgate,
 #    then a year of Eastgate's history (about two minutes). Keep the variable set for every
 #    later `up` too (export it, or put it in sentrel's .env): the seed runs on each start, and
 #    without it the vendor demo is rewritten without Eastgate's devices.

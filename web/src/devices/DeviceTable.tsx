@@ -23,6 +23,9 @@ interface Props {
   onSort: (key: SortKey) => void;
   onOpen: (id: string) => void;
   now: Date;
+  /** Rows chosen for a bulk job, and how to change the choice. */
+  selected: ReadonlySet<string>;
+  onToggle: (id: string) => void;
 }
 
 const COLUMNS: { key: SortKey | null; label: string }[] = [
@@ -32,7 +35,7 @@ const COLUMNS: { key: SortKey | null; label: string }[] = [
   { key: null, label: "Readings" },
 ];
 
-export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onSort, onOpen, now }: Props): ReactElement {
+export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onSort, onOpen, now, selected, onToggle }: Props): ReactElement {
   const navigate = useNavigate();
   const location = useLocation();
   const list = `${location.pathname}${location.search}`;
@@ -53,6 +56,9 @@ export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onS
       <table className="devices">
         <thead>
           <tr>
+            <th scope="col">
+              <span className="sr-only">Select</span>
+            </th>
             {COLUMNS.map((c) => (
               <th key={c.label} scope="col" aria-sort={c.key === sort ? (dir === "asc" ? "ascending" : "descending") : undefined}>
                 {c.key ? (
@@ -79,6 +85,9 @@ export function DeviceTable({ rows, project, types, latest, decl, sort, dir, onS
               onDoubleClick={(e) => !inControl(e) && page(row.id)}
               aria-label={row.name}
             >
+              <td className="select-cell">
+                <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.has(row.id)} onChange={() => onToggle(row.id)} />
+              </td>
               <td>
                 <div className="device-cell">
                   <KindMark kind={row.kind} quiet={row.liveness !== "reporting"} />

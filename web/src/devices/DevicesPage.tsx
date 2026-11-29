@@ -2,6 +2,8 @@
 // fifty a page. Every filter lives in the address; a filter, search or sort change goes back to
 // page one, and the empty state names why the list is empty with the one button that undoes it.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { BulkJob } from "../control/BulkJob";
+import { needs, usePermissions } from "../shell/permissions";
 import { Freshness } from "./Freshness";
 import { useProject } from "../shell/project";
 import { useUrlState } from "../url/useUrlState";
@@ -114,6 +116,18 @@ export function DevicesPage(): ReactElement {
     const fix = cleanup(data.rows, url, paged.pages);
     if (Object.keys(fix).length > 0) patch(fix);
   }, [loaded, data.rows, url.in, url.kind, url.service, url.tile, url.sort, url.device, url.page, paged.pages]);
+
+  // Rows chosen for a bulk job: a passing choice, not worth an address.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [jobOpen, setJobOpen] = useState(false);
+  const commandMissing = usePermissions().missing(["commands:write"]);
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   // Closing the panel hands focus back to the row that opened it (§12.8).
   const opened = useRef<string | null>(null);
@@ -267,6 +281,26 @@ export function DevicesPage(): ReactElement {
         )}
       </div>
 
+      {selected.size > 0 && (
+        <section className="selection" aria-label="Selection">
+          <span>{selected.size} selected</span>
+          <button type="button" disabled={commandMissing.length > 0} onClick={() => setJobOpen(true)}>
+            Set the setpoint…
+          </button>
+          <button type="button" onClick={() => setSelected(new Set())}>
+            Clear the selection
+          </button>
+          {commandMissing.length > 0 && <span className="muted small">{needs(commandMissing)}</span>}
+        </section>
+      )}
+      {jobOpen && (
+        <BulkJob
+          rows={data.rows.filter((d) => selected.has(d.id))}
+          types={data.types}
+          project={project}
+          onClose={() => setJobOpen(false)}
+        />
+      )}
       {data.statusStale && (
         <p role="alert" className="notice">
           The devices could not be refreshed. What you see is the last good read.{" "}
@@ -318,6 +352,8 @@ export function DevicesPage(): ReactElement {
             onSort={(key) => change({ sort: key, dir: key === sort && dir === "asc" ? "desc" : "asc" })}
             onOpen={(id) => patch({ device: id })}
             now={now}
+            selected={selected}
+            onToggle={toggle}
           />
           <nav className="pager" aria-label="Pages">
             <button type="button" disabled={paged.page <= 1} onClick={() => patch({ page: String(paged.page - 1) })}>

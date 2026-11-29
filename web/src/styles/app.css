@@ -307,3 +307,7 @@ table.devices tbody tr { cursor: pointer; }
 .edit-form { display: grid; gap: 10px; max-width: 480px; }
 .edit-form fieldset { display: flex; gap: 8px; border: 1px solid var(--border); border-radius: 6px; }
 .edit-device { margin: 12px 0; }
+.select-cell { width: 28px; }
+.select-cell input { width: 16px; height: 16px; }
+.selection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); }
+.job { max-width: 520px; max-height: 70vh; overflow-y: auto; }

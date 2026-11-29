@@ -193,3 +193,63 @@ table.devices tr[data-out="true"] { color: var(--muted); }
 .marker[data-faded="true"] { opacity: 0.35; }
 .marker:focus-visible { outline: none; }
 .marker:focus-visible circle { stroke: var(--focus); stroke-width: 0.5; }
+
+/* The side panel, charts and the device page (§3.13-3.15). */
+.device-panel {
+  position: fixed;
+  top: 96px;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: min(380px, 100vw);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+}
+/* Wide screens keep the page beside the panel; narrow ones let the panel cover it. */
+@media (min-width: 1024px) {
+  .devices-page[data-panel="open"] { margin-right: 380px; }
+}
+.panel-head { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+.panel-head h2 { margin: 0; font-size: 18px; }
+.device-panel p { margin: 0; }
+.lead-reading { display: grid; gap: 6px; }
+.big { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.big[data-muted="true"] { color: var(--muted); font-weight: 400; }
+.limit-bar { width: 100%; height: 12px; }
+.limit-track { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.limit-tick { stroke-width: 2; vector-effect: non-scaling-stroke; }
+.limit-value { stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.limit-value.inside { stroke: var(--ink); }
+.sev-critical { stroke: var(--critical); fill: var(--critical); }
+.sev-major { stroke: var(--major); fill: var(--major); }
+.sev-minor { stroke: var(--minor); fill: var(--minor); }
+.sev-warning { stroke: var(--warning); fill: var(--warning); }
+.spark { width: 160px; height: 32px; }
+.spark .series { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.sensor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 8px 0 0; }
+.sensor-grid dt { color: var(--muted); font-size: 12px; }
+.sensor-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sensor-grid [data-muted="true"] dd { color: var(--muted); }
+.device-page h1 { margin: 4px 0; font-size: 22px; }
+.card { margin: 12px 0; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.card h2 { margin: 0 0 8px; font-size: 16px; }
+.chart-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.chart-card { margin: 0; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.chart-head { display: flex; justify-content: space-between; gap: 8px; }
+.chart-title { font-weight: 600; }
+/* Never drawn wider than its own coordinates, so its text stays the size it was set at. */
+.chart { width: 100%; max-width: 600px; height: auto; display: block; }
+.chart text { font-size: 11px; fill: var(--muted); }
+.chart .axis { stroke: var(--border-strong); }
+.chart .series { fill: none; stroke: var(--accent); stroke-width: 2; }
+.chart[data-muted="true"] .series { stroke: var(--muted); stroke-dasharray: 4 3; }
+.chart-empty { padding: 40px 0; text-align: center; }
+.flag-note { margin: 4px 0; color: var(--warn-ink); }
+.changes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }

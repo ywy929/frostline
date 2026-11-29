@@ -22,6 +22,13 @@ export interface DeviceRow {
   lastReportAt: string | null;
   plan: { x: number; y: number } | null;
   flags: Flag[];
+  /** The settings behind the grade (§3.8): the interval, the threshold in force and its source. */
+  settings?: {
+    intervalSeconds: number | null;
+    thresholdSeconds: number | null;
+    thresholdFrom: "type" | "interval" | "vendor_feed" | null;
+    pullFailures: number | null;
+  };
   /** What the schedule says the device should be doing (defrosting), when known. */
   expected: boolean | null;
   /** What the device measures, when known. */

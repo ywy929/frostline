@@ -57,6 +57,7 @@ export interface DeviceType {
   channels: ChannelDecl[];
   reportingIntervalSeconds: number | null;
   staleAfterSeconds: number | null;
+  alarmRules?: { key: string; condition: string; severity?: string }[];
 }
 
 interface Step {
@@ -160,6 +161,12 @@ export function rowsOf(
       lastReportAt: d.lastReportAt,
       plan: d.plan,
       flags: d.flags,
+      settings: {
+        intervalSeconds: d.intervalSeconds,
+        thresholdSeconds: d.thresholdSeconds,
+        thresholdFrom: d.thresholdFrom,
+        pullFailures: d.consecutivePullFailures,
+      },
       expected: defrosts && d.zone ? (expectedByZone.get(d.zone.id) ?? null) : null,
       measured: defrosts && typeof measured === "boolean" ? measured : null,
     };
@@ -241,5 +248,81 @@ export function useZones(projectId: string | undefined) {
     queryFn: () => fetchAllPages<ZonePlan>(api, `/api/v1/sites/${projectId}/zones`),
     enabled: projectId !== undefined,
     refetchInterval: INTERVALS.slow,
+  });
+}
+
+export interface Point {
+  t: string;
+  v: number;
+}
+
+/** One device's latest readings, every 10 s while its panel or page is open. */
+export function useDeviceLatest(deviceId: string | undefined) {
+  const api = useSessionStore().api;
+  const tenant = useTenant();
+  return useQuery({
+    queryKey: ["device-latest", tenant, deviceId],
+    queryFn: async () => {
+      const r = await api.get<{ readings: Latest[] }>(`/api/v1/devices/${deviceId}/telemetry/latest`);
+      return new Map(r.readings.map((x) => [x.key, x]));
+    },
+    enabled: deviceId !== undefined,
+    refetchInterval: INTERVALS.entity,
+  });
+}
+
+/** Raw samples of one channel (the 30-minute view and the sparkline), polled every 5 s. */
+export function useHistory(deviceId: string, key: string, from: string, to: string, enabled = true) {
+  const api = useSessionStore().api;
+  const tenant = useTenant();
+  return useQuery({
+    queryKey: ["history", tenant, deviceId, key, from.slice(0, 16)],
+    queryFn: async () => {
+      const r = await api.get<{ items: { ts: string; value: unknown }[] }>(`/api/v1/devices/${deviceId}/telemetry`, { key, from, to, limit: 1000 });
+      return r.items.flatMap((p): Point[] => (typeof p.value === "number" ? [{ t: p.ts, v: p.value }] : []));
+    },
+    enabled,
+    refetchInterval: INTERVALS.live,
+  });
+}
+
+/** Hourly or daily averages of one channel of one device, cut at the project's local day. */
+export function useAggregate(siteId: string, deviceId: string, key: string, bucket: "hour" | "day", from: string, to: string, enabled = true) {
+  const api = useSessionStore().api;
+  const tenant = useTenant();
+  return useQuery({
+    queryKey: ["aggregate", tenant, siteId, deviceId, key, bucket, from],
+    queryFn: async () => {
+      const r = await api.get<{ series: { deviceId: string; points: { start: string; value: number }[] }[] }>(
+        `/api/v1/sites/${siteId}/telemetry/aggregate`,
+        { channel: key, bucket, fn: "avg", from, to, deviceId },
+      );
+      return (r.series.find((x) => x.deviceId === deviceId)?.points ?? []).map((p): Point => ({ t: p.start, v: p.value }));
+    },
+    enabled,
+    refetchInterval: INTERVALS.slow,
+  });
+}
+
+export interface ChangeRow {
+  id: string;
+  entity: "device" | "device_type" | "site" | "channel_flag";
+  entityId: string;
+  field: string;
+  before: unknown;
+  after: unknown;
+  note: string | null;
+  actor: { id: string; kind: "user" | "service" };
+  at: string;
+}
+
+/** A device's change history, newest first, fifty a page. */
+export function useChanges(deviceId: string, cursor: string | null) {
+  const api = useSessionStore().api;
+  const tenant = useTenant();
+  return useQuery({
+    queryKey: ["changes", tenant, deviceId, cursor],
+    queryFn: () => api.get<{ items: ChangeRow[]; nextCursor: string | null }>("/api/v1/changes", { deviceId, cursor }),
+    refetchInterval: INTERVALS.list,
   });
 }

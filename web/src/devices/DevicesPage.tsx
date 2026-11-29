@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useProject } from "../shell/project";
 import { useUrlState } from "../url/useUrlState";
 import { useZones } from "../api/devices";
+import { DevicePanel } from "./DevicePanel";
 import { DeviceTable } from "./DeviceTable";
 import { FloorPlan } from "./FloorPlan";
 import { STATUSES } from "./plan";
@@ -161,8 +162,10 @@ export function DevicesPage(): ReactElement {
     );
   };
 
+  const open = url.device ? data.rows.find((d) => d.id === url.device) : undefined;
   return (
-    <section className="devices-page">
+    <section className="devices-page" data-panel={open ? "open" : undefined}>
+      {open && <DevicePanel row={open} type={data.types.get(open.typeId)} project={project} onClose={() => patch({ device: "" })} />}
       <div className="page-head">
         <h1>Devices</h1>
         <label>

@@ -9,15 +9,17 @@ import { useLocation, useNavigate } from "react-router-dom";
  * both land, because the second builds on the first's write, not on its render's stale copy.
  * It is good only while the location it was written from is still current.
  */
-let pending: { key: string; from: string; search: string } | null = null;
+let pending: { at: object; search: string } | null = null;
 
 export function useUrlState<T extends Record<string, string>>(
   defaults: T,
 ): [T, (patch: Partial<Record<keyof T, string>>) => void] {
   const location = useLocation();
   const navigate = useNavigate();
-  const here = useRef({ key: location.key, search: location.search });
-  here.current = { key: location.key, search: location.search };
+  // The location object itself: a new one for every navigation, and for every router, so a write
+  // made from one location never stands in for another that happens to look the same.
+  const here = useRef(location);
+  here.current = location;
   const defaultsRef = useRef(defaults);
   defaultsRef.current = defaults;
 
@@ -34,8 +36,7 @@ export function useUrlState<T extends Record<string, string>>(
   const patch = useCallback(
     (changes: Partial<Record<keyof T, string>>) => {
       // A write counts only while the location it was built on is still the current one.
-      const current = pending && pending.key === here.current.key && pending.from === here.current.search;
-      const base = current ? pending!.search : here.current.search;
+      const base = pending && pending.at === here.current ? pending.search : here.current.search;
       const params = new URLSearchParams(base);
       for (const [key, value] of Object.entries(changes) as [string, string | undefined][]) {
         const fallback = defaultsRef.current[key];
@@ -43,7 +44,7 @@ export function useUrlState<T extends Record<string, string>>(
         else params.set(key, value);
       }
       const search = params.toString() ? `?${params.toString()}` : "";
-      pending = { key: here.current.key, from: here.current.search, search };
+      pending = { at: here.current, search };
       navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true });
     },
     [navigate, location.pathname, location.hash],

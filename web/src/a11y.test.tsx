@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { AppRoutes, Providers } from "./App";
 import { SessionStore } from "./session/session";
 import { memoryStorage } from "./session/storage";
+import { EMPTY_STATUS } from "./test-fixtures";
 
 const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
 const fetchImpl = (async (url: string | URL | Request) => {
@@ -23,6 +24,7 @@ const fetchImpl = (async (url: string | URL | Request) => {
       { id: "s2", slug: "quayside", name: "Quayside", timezone: "Europe/London", writeLocked: true, plan: null },
     ], nextCursor: null });
   }
+  if (path?.endsWith("/status")) return ok(EMPTY_STATUS(path));
   return ok({ items: [], nextCursor: null });
 }) as typeof fetch;
 

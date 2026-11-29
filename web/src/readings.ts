@@ -45,7 +45,7 @@ export interface ReadingContext {
   /** The device is overdue: its readings are muted. */
   silent: boolean;
   flags: Flag[];
-  latest: Map<string, Latest>;
+  latest: ReadonlyMap<string, Latest>;
 }
 
 export interface ReadingView {

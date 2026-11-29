@@ -9,7 +9,7 @@ import { useLocation, useNavigate } from "react-router-dom";
  * both land, because the second builds on the first's write, not on its render's stale copy.
  * It is good only while the location it was written from is still current.
  */
-let pending: { key: string; search: string } | null = null;
+let pending: { key: string; from: string; search: string } | null = null;
 
 export function useUrlState<T extends Record<string, string>>(
   defaults: T,
@@ -33,7 +33,9 @@ export function useUrlState<T extends Record<string, string>>(
 
   const patch = useCallback(
     (changes: Partial<Record<keyof T, string>>) => {
-      const base = pending && pending.key === here.current.key ? pending.search : here.current.search;
+      // A write counts only while the location it was built on is still the current one.
+      const current = pending && pending.key === here.current.key && pending.from === here.current.search;
+      const base = current ? pending!.search : here.current.search;
       const params = new URLSearchParams(base);
       for (const [key, value] of Object.entries(changes) as [string, string | undefined][]) {
         const fallback = defaultsRef.current[key];
@@ -41,7 +43,7 @@ export function useUrlState<T extends Record<string, string>>(
         else params.set(key, value);
       }
       const search = params.toString() ? `?${params.toString()}` : "";
-      pending = { key: here.current.key, search };
+      pending = { key: here.current.key, from: here.current.search, search };
       navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true });
     },
     [navigate, location.pathname, location.hash],

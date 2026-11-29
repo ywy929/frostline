@@ -10,6 +10,7 @@ import { memoryStorage } from "../session/storage";
 import { useUrlState } from "../url/useUrlState";
 import { PageGate } from "./Layouts";
 import { page } from "./pages";
+import { EMPTY_STATUS } from "../test-fixtures";
 
 const SITES = [
   { id: "s1", slug: "eastgate", name: "Eastgate Distribution Centre", timezone: "Europe/London", writeLocked: false, plan: null },
@@ -45,6 +46,7 @@ function rig(server: Server, stored: Record<string, string> = {}) {
     if (path === "/api/v1/auth/switch" && server.switch === "fail") return new Response("", { status: 503 });
     if (path === "/api/v1/auth/switch") return ok({ accessToken: "tok-harbour", expiresIn: 3600, tenant: { id: "t-harbour", slug: "harbour" } });
     if (path === "/api/v1/sites") return server.sites === "ok" ? ok({ items: SITES, nextCursor: null }) : new Response("", { status: 503 });
+    if (path?.endsWith("/status")) return ok(EMPTY_STATUS(path));
     return ok({ items: [], nextCursor: null });
   }) as typeof fetch;
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -184,5 +186,36 @@ describe("phase 3 review: address-bar state across hooks (I6)", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "both" }));
     expect(screen.getByTestId("search").textContent).toBe("?sort=status&page=3");
+  });
+
+  test("a write left by another location never leaks into this one", async () => {
+    const first = render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/x?page=2"]}>
+        <Routes>
+          <Route path="*" element={<Two />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "both" }));
+    first.unmount();
+    function One() {
+      const [, patch] = useUrlState({ q: "" });
+      const location = useLocation();
+      return (
+        <>
+          <p data-testid="search">{location.search}</p>
+          <button type="button" onClick={() => patch({ q: "door" })}>one</button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={["/y"]}>
+        <Routes>
+          <Route path="*" element={<One />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "one" }));
+    expect(screen.getByTestId("search").textContent).toBe("?q=door");
   });
 });

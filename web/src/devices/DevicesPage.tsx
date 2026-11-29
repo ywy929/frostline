@@ -1,0 +1,250 @@
+// The devices page (§3.1-3.6): tiles over the whole project, then the filters, then the table,
+// fifty a page. Every filter lives in the address; a filter, search or sort change goes back to
+// page one, and the empty state names why the list is empty with the one button that undoes it.
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { useProject } from "../shell/project";
+import { useUrlState } from "../url/useUrlState";
+import { DeviceTable } from "./DeviceTable";
+import {
+  applyFilters,
+  kindChips,
+  pageOf,
+  serviceOptions,
+  sortRows,
+  tiles,
+  type Filters,
+  type SortKey,
+  type Tile,
+} from "./derive";
+import { KindMark, kindWords } from "./marks";
+import { useDevicesData } from "./useDevicesData";
+
+const DEFAULTS = { view: "table", in: "in", kind: "", service: "", q: "", tile: "", sort: "name", dir: "asc", page: "1", device: "" };
+
+const IN_SERVICE = ["in", "out", "all"] as const;
+const SORTS: SortKey[] = ["name", "site", "status"];
+const TILES: Tile[] = ["reporting", "attention", "mismatch"];
+
+function useNow(ms = 30_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), ms);
+    return () => window.clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/** Local text, written to the address as the person types; it follows the address only when the
+ * address changes from elsewhere (Back, Forward, a link) (§3.5). */
+function SearchBox({ value, onChange }: { value: string; onChange: (q: string) => void }): ReactElement {
+  const [text, setText] = useState(value);
+  const written = useRef(value);
+  useEffect(() => {
+    if (value !== written.current) {
+      written.current = value;
+      setText(value);
+    }
+  }, [value]);
+  return (
+    <label className="search">
+      <span className="sr-only">Search devices</span>
+      <input
+        type="search"
+        placeholder="Search name or vendor id"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          written.current = e.target.value.trim();
+          onChange(written.current);
+        }}
+      />
+    </label>
+  );
+}
+
+export function DevicesPage(): ReactElement {
+  const project = useProject()!;
+  const [url, patch] = useUrlState(DEFAULTS);
+  const data = useDevicesData(project);
+  const now = useNow();
+
+  const filters: Filters = {
+    inService: (IN_SERVICE as readonly string[]).includes(url.in) ? (url.in as Filters["inService"]) : "in",
+    kinds: url.kind ? url.kind.split(",") : [],
+    service: url.service || null,
+    q: url.q,
+    tile: (TILES as string[]).includes(url.tile) ? (url.tile as Tile) : null,
+  };
+  const sort: SortKey = (SORTS as string[]).includes(url.sort) ? (url.sort as SortKey) : "name";
+  const dir = url.dir === "desc" ? "desc" : "asc";
+
+  const counts = useMemo(() => tiles(data.rows), [data.rows]);
+  const chips = useMemo(() => kindChips(data.rows, filters), [data.rows, filters.inService, filters.service]);
+  const services = useMemo(() => serviceOptions(data.rows, filters), [data.rows, filters.inService, filters.service]);
+  const shown = useMemo(
+    () => sortRows(applyFilters(data.rows, filters), sort, dir),
+    [data.rows, url.in, url.kind, url.service, url.q, url.tile, sort, dir],
+  );
+  const paged = pageOf(shown, Number(url.page));
+  const hidden = filters.inService === "in" ? data.rows.filter((d) => !d.inService).length : 0;
+
+  // A filter change goes back to page one.
+  const change = (p: Partial<Record<keyof typeof DEFAULTS, string>>) => patch({ ...p, page: "1" });
+
+  if (data.status.isPending) {
+    return (
+      <section aria-busy="true">
+        <h1>Devices</h1>
+        <div className="skeleton" />
+      </section>
+    );
+  }
+  if (data.status.isError) {
+    return (
+      <section>
+        <h1>Devices</h1>
+        <p role="alert">The devices could not be loaded.</p>
+        <button type="button" onClick={() => void data.status.refetch()}>
+          Retry
+        </button>
+      </section>
+    );
+  }
+
+  const total = data.rows.length;
+  const empty = (): ReactElement => {
+    if (total === 0) return <p>This project has no devices.</p>;
+    if (filters.q)
+      return (
+        <p>
+          No device matches “{filters.q}”. <button type="button" onClick={() => change({ q: "" })}>Clear search</button>
+        </p>
+      );
+    if (filters.tile)
+      return (
+        <p>
+          No devices match this tile. <button type="button" onClick={() => change({ tile: "" })}>Show all</button>
+        </p>
+      );
+    return (
+      <p>
+        No devices match these filters.{" "}
+        <button type="button" onClick={() => change({ kind: "", service: "", in: "in" })}>
+          Clear filters
+        </button>
+      </p>
+    );
+  };
+
+  const tile = (key: Tile | null, label: string, value: string) => {
+    const on = key !== null && filters.tile === key;
+    return (
+      <button
+        type="button"
+        className="tile"
+        aria-pressed={key === null ? undefined : on}
+        disabled={key === null}
+        onClick={() => key && change({ tile: on ? "" : key, in: "in" })}
+      >
+        <span className="tile-value">{value}</span>
+        <span className="tile-label">{label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <section className="devices-page">
+      <div className="page-head">
+        <h1>Devices</h1>
+        <label>
+          <span className="sr-only">Service status</span>
+          <select value={filters.inService} onChange={(e) => change({ in: e.target.value })}>
+            <option value="in">In service</option>
+            <option value="out">Out of service</option>
+            <option value="all">All</option>
+          </select>
+        </label>
+        {hidden > 0 && <span className="muted small">{hidden} out of service hidden</span>}
+      </div>
+
+      {total > 0 && (
+        <div className="tiles" role="group" aria-label="Summary">
+          {tile(null, "In service", String(counts.inService))}
+          {tile("reporting", "Reporting of monitored", `${counts.reporting} of ${counts.monitored}`)}
+          {tile("attention", "Needing attention", String(counts.attention))}
+          {tile("mismatch", "Defrost mismatch", String(counts.mismatch))}
+        </div>
+      )}
+
+      <div className="filters">
+        <SearchBox value={filters.q} onChange={(q) => change({ q })} />
+        {chips.length > 0 && (
+          <div className="chips" role="group" aria-label="Kinds">
+            {chips.map((c) => {
+              const on = filters.kinds.includes(c.kind);
+              const next = on ? filters.kinds.filter((k) => k !== c.kind) : [...filters.kinds, c.kind];
+              return (
+                <button key={c.kind} type="button" className="chip-toggle" aria-pressed={on} onClick={() => change({ kind: next.join(",") })}>
+                  <KindMark kind={c.kind} /> {kindWords(c.kind)} <span className="count">{c.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {services.length > 0 && (
+          <label>
+            <span className="sr-only">Service</span>
+            <select value={filters.service ?? ""} onChange={(e) => change({ service: e.target.value })}>
+              <option value="">All services</option>
+              {services.map((s) => (
+                <option key={s.service} value={s.service}>
+                  {kindWords(s.service)} ({s.count})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {data.decl === "failed" && (
+        <p role="alert" className="notice">
+          The readings could not be loaded.{" "}
+          <button type="button" onClick={data.retryReadings}>
+            Retry
+          </button>
+        </p>
+      )}
+      {data.decl === "forbidden" && <p className="notice">You can see devices but not their readings.</p>}
+
+      {shown.length === 0 ? (
+        empty()
+      ) : (
+        <>
+          <DeviceTable
+            rows={paged.rows}
+            project={project}
+            types={data.types}
+            latest={data.latest}
+            decl={data.decl}
+            sort={sort}
+            dir={dir}
+            onSort={(key) => change({ sort: key, dir: key === sort && dir === "asc" ? "desc" : "asc" })}
+            onOpen={(id) => patch({ device: id })}
+            now={now}
+          />
+          <nav className="pager" aria-label="Pages">
+            <button type="button" disabled={paged.page <= 1} onClick={() => patch({ page: String(paged.page - 1) })}>
+              Previous
+            </button>
+            <span>
+              Page {paged.page} of {paged.pages} · {shown.length} devices
+            </span>
+            <button type="button" disabled={paged.page >= paged.pages} onClick={() => patch({ page: String(paged.page + 1) })}>
+              Next
+            </button>
+          </nav>
+        </>
+      )}
+    </section>
+  );
+}

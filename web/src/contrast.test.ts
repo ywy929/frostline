@@ -32,7 +32,7 @@ export function ratio(a: string, b: string): number {
 
 const TEXT: [string, string][] = [
   ["ink", "bg"], ["ink", "surface"], ["muted", "bg"], ["muted", "surface"],
-  ["accent", "surface"], ["accent", "bg"], ["on-accent", "accent"], ["ink", "row-hover"],
+  ["accent", "surface"], ["accent", "bg"], ["on-accent", "accent"], ["ink", "row-hover"], ["on-accent", "bad-ink"], ["on-accent", "unknown"], ["muted", "row-hover"],
   ["bad-ink", "surface"], ["warn-ink", "surface"], ["good-ink", "surface"], ["info-ink", "surface"],
   ["sample-ink", "sample-bg"], ["register-ink", "register-bg"],
 ];

@@ -1,6 +1,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { DevicesPage } from "./devices/DevicesPage";
 import { Placeholder } from "./pages/Placeholder";
 import { SignIn } from "./pages/SignIn";
 import { SessionProvider, useSession } from "./session/SessionProvider";
@@ -19,9 +20,10 @@ export function Providers({ store, queries, children }: { store: SessionStore; q
 }
 
 /** Each page's content; a later phase replaces a placeholder with the real page. */
-const CONTENT: Record<string, () => ReactElement> = Object.fromEntries(
-  PAGES.map((p) => [p.key, () => <Placeholder title={p.label} />]),
-);
+const CONTENT: Record<string, () => ReactElement> = {
+  ...Object.fromEntries(PAGES.map((p) => [p.key, () => <Placeholder title={p.label} />])),
+  devices: DevicesPage,
+};
 
 export function AppRoutes(): ReactElement {
   const session = useSession();

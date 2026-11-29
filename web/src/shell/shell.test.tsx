@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AppRoutes, Providers } from "../App";
 import { SessionStore } from "../session/session";
 import { memoryStorage } from "../session/storage";
+import { EMPTY_STATUS } from "../test-fixtures";
 
 const ALL = ["alarms:read", "alarms:write", "commands:write", "control:arm", "hierarchy:read", "hierarchy:write", "schedules:write", "telemetry:read"];
 
@@ -32,6 +33,7 @@ function fakeFetch(fake: Fake) {
       return ok({ kind: "user", id: "u1", tenant: { id: "t1", slug: "northwind" }, scopes: fake.scopes ?? ALL, platformAdmin: false, role: "admin", tenants });
     }
     if (path === "/api/v1/sites") return ok({ items: fake.sites ?? SITES, nextCursor: null });
+    if (path?.endsWith("/status")) return ok(EMPTY_STATUS(path));
     return ok({ items: [], nextCursor: null });
   }) as typeof fetch;
 }

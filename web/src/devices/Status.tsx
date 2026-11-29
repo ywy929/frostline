@@ -23,7 +23,8 @@ export function reasonText(row: Pick<DeviceRow, "livenessReason" | "lastReportAt
     case "out_of_service":
       return "Out of service";
     case "no_expected_interval":
-      return "Reports nothing by design";
+      // Ungraded: a device that reports anyway is not one that reports nothing.
+      return row.lastReportAt ? "Not graded: its model sets no reporting interval" : "Reports nothing by design";
     default:
       return null;
   }

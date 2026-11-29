@@ -93,7 +93,8 @@ export function kindWords(a: Pick<Alarm, "kind" | "ruleKey">): string {
   if (a.kind === "silence") return "Not reporting";
   if (a.kind === "gateway_silence") return "Gateway silent";
   if (a.kind === "feed_failure") return "Vendor feed failing";
-  const words = a.ruleKey.replace(/[_.-]+/g, " ");
+  // sentrel stores a threshold rule's key as "threshold:<key>".
+  const words = a.ruleKey.replace(/^threshold:/, "").replace(/[_.-]+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

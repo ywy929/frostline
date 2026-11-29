@@ -160,3 +160,11 @@ describe("grouping and floods", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/11 new alarms in the last 10 minutes/);
   });
 });
+
+describe("an alarm's kind in words", () => {
+  test("a threshold rule is named by its key, without sentrel's stored prefix", async () => {
+    const { kindWords } = await import("./alarms");
+    expect(kindWords({ kind: "threshold", ruleKey: "threshold:temp_low" })).toBe("Temp low");
+    expect(kindWords({ kind: "threshold", ruleKey: "door_open" })).toBe("Door open");
+  });
+});

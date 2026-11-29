@@ -290,3 +290,20 @@ table.devices tbody tr { cursor: pointer; }
 .confirm h2 { margin: 0; font-size: 18px; }
 .confirm p { margin: 0; }
 .confirm-actions { display: flex; gap: 8px; }
+.service-switch { display: grid; gap: 4px; justify-items: start; }
+.note { display: grid; gap: 4px; }
+.note textarea, .flag-form input, .flag-form select, .edit-form input, .edit-form select {
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.quality { width: 100%; border-collapse: collapse; }
+.quality th, .quality td { padding: 6px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.quality thead th { font-size: 13px; color: var(--muted); }
+.flag-form, .flag-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.flag-form label, .edit-form label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.edit-form { display: grid; gap: 10px; max-width: 480px; }
+.edit-form fieldset { display: flex; gap: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.edit-device { margin: 12px 0; }

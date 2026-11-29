@@ -5,6 +5,7 @@
 import type { ReactElement } from "react";
 import { useDeviceLatest, useHistory, type DeviceType } from "../api/devices";
 import { CommandCard } from "../control/CommandCard";
+import { ServiceSwitch } from "../control/ServiceSwitch";
 import { leadChannels, readingView, type Latest } from "../readings";
 import { limitsOf } from "./charts";
 import { isMismatch, type DeviceRow } from "./derive";
@@ -43,6 +44,7 @@ export function DeviceSummary({ row, type, zone, decl, onRetry, locked }: Props)
         </div>
         <p className="small muted">{settingsText(row)}</p>
       </div>
+      <ServiceSwitch row={row} />
       {isMismatch(row) && (
         <p className="notice" role="status">
           {row.measured ? "Defrosting when its schedule says it should not." : "Not defrosting while its schedule says it should."}

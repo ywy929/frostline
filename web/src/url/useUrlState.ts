@@ -1,0 +1,62 @@
+// The address bar is the state store (§2.7): what is worth sharing or coming back to lives in
+// the query string. Defaults and blanks stay out of it, a change replaces the history entry
+// instead of adding one, and two patches in one handler both land.
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+export function useUrlState<T extends Record<string, string>>(
+  defaults: T,
+): [T, (patch: Partial<Record<keyof T, string>>) => void] {
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The search as last written, so a second patch in the same handler builds on the first
+  // rather than on the render's stale copy.
+  const latest = useRef(location.search);
+  latest.current = location.search;
+  const defaultsRef = useRef(defaults);
+  defaultsRef.current = defaults;
+
+  const state = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const out = { ...defaults };
+    for (const key of Object.keys(defaults) as (keyof T)[]) {
+      const v = params.get(key as string);
+      if (v !== null && v.trim() !== "") out[key] = v as T[keyof T];
+    }
+    return out;
+  }, [location.search]);
+
+  const patch = useCallback(
+    (changes: Partial<Record<keyof T, string>>) => {
+      const params = new URLSearchParams(latest.current);
+      for (const [key, value] of Object.entries(changes) as [string, string | undefined][]) {
+        const fallback = defaultsRef.current[key];
+        if (value === undefined || value.trim() === "" || value === fallback) params.delete(key);
+        else params.set(key, value);
+      }
+      const search = params.toString() ? `?${params.toString()}` : "";
+      latest.current = search;
+      navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true });
+    },
+    [navigate, location.pathname, location.hash],
+  );
+
+  return [state, patch];
+}
+
+/**
+ * Remove a parameter the loaded data cannot honour (a kind with no devices, an unknown sort).
+ * ``valid`` is undefined while the data loads, so a shared link keeps its values until then.
+ */
+export function useCleanParam(key: string, valid: boolean | undefined): void {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (valid !== false) return;
+    const params = new URLSearchParams(location.search);
+    if (!params.has(key)) return;
+    params.delete(key);
+    const search = params.toString() ? `?${params.toString()}` : "";
+    navigate({ pathname: location.pathname, search, hash: location.hash }, { replace: true });
+  }, [valid, key, location.search, location.pathname, location.hash, navigate]);
+}

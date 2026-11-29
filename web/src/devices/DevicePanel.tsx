@@ -14,7 +14,7 @@ import type { DeclState } from "./Readings";
 interface Props {
   row: DeviceRow;
   type: DeviceType | undefined;
-  project: { id: string; slug: string; timezone: string };
+  project: { id: string; slug: string; timezone: string; writeLocked: boolean };
   decl: DeclState;
   onRetry: () => void;
   onClose: () => void;
@@ -73,7 +73,7 @@ export function DevicePanel({ row, type, project, decl, onRetry, onClose }: Prop
           </>
         )}
       </p>
-      <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} />
+      <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} locked={project.writeLocked} />
       <Link to={links.device(project.slug, row.id)} state={{ list }}>
         Open the device page
       </Link>

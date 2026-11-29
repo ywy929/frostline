@@ -58,6 +58,13 @@ export interface DeviceType {
   reportingIntervalSeconds: number | null;
   staleAfterSeconds: number | null;
   alarmRules?: { key: string; condition: string; severity?: string }[];
+  commands?: CommandSpec[];
+}
+
+export interface CommandSpec {
+  name: string;
+  params: { key: string; dataType: "number" | "integer" | "boolean"; min?: number | null; max?: number | null }[];
+  description?: string | null;
 }
 
 interface Step {

@@ -14,6 +14,7 @@ import { RANGES, rangeOf, type RangeKey } from "./charts";
 import type { DeviceRow } from "./derive";
 import { LineChart } from "./LineChart";
 import { kindWords } from "./marks";
+import { CommandHistory } from "../control/CommandCard";
 import { DeviceSummary } from "./DeviceSummary";
 import type { DeclState } from "./Readings";
 import { useDevicesData } from "./useDevicesData";
@@ -142,7 +143,7 @@ function Detail({ row, type, rows, decl, onRetry }: DetailProps): ReactElement {
         )}
       </p>
       <div className="card summary-card">
-        <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} />
+        <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} locked={project.writeLocked} />
       </div>
       <div className="chart-controls">
         <div className="view-switch" role="group" aria-label="Range">
@@ -177,6 +178,7 @@ function Detail({ row, type, rows, decl, onRetry }: DetailProps): ReactElement {
           <ChartCard key={key} row={row} channel={charted.find((c) => c.key === key)!} range={range} project={project} />
         ))}
       </div>
+      <CommandHistory deviceId={row.id} zone={project.timezone} />
       <History key={row.id} deviceId={row.id} zone={project.timezone} zoneNames={zoneNames} labels={labels} />
     </section>
   );

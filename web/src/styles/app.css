@@ -262,3 +262,14 @@ table.devices tbody tr { cursor: pointer; }
 .point-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; padding: 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
 .point-list ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
 .freshness { white-space: nowrap; }
+
+/* Commands (phase 5). */
+.commands { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.commands h3 { margin: 0; font-size: 14px; }
+.command { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.command label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.command input { width: 8em; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.field-error { flex-basis: 100%; margin: 0; color: var(--bad-ink); }
+.command-state { margin: 0; }
+.command-state[data-phase="confirmed"] { color: var(--good-ink); }
+.command-state[data-phase="never"], .command-state[data-phase="rejected"], .command-state[data-phase="refused"], .command-state[data-phase="unsent"] { color: var(--bad-ink); }

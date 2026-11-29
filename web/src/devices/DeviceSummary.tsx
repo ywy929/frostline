@@ -4,6 +4,7 @@
 // 10 s while shown. A failed declarations read says so and offers a retry.
 import type { ReactElement } from "react";
 import { useDeviceLatest, useHistory, type DeviceType } from "../api/devices";
+import { CommandCard } from "../control/CommandCard";
 import { leadChannels, readingView, type Latest } from "../readings";
 import { limitsOf } from "./charts";
 import { isMismatch, type DeviceRow } from "./derive";
@@ -19,9 +20,11 @@ interface Props {
   zone: string;
   decl: DeclState;
   onRetry: () => void;
+  /** The project's write lock: commands are refused while it holds. */
+  locked: boolean;
 }
 
-export function DeviceSummary({ row, type, zone, decl, onRetry }: Props): ReactElement {
+export function DeviceSummary({ row, type, zone, decl, onRetry, locked }: Props): ReactElement {
   const latest = useDeviceLatest(row.id);
   const now = new Date();
   const lead = type ? leadChannels(type) : [];
@@ -79,6 +82,14 @@ export function DeviceSummary({ row, type, zone, decl, onRetry }: Props): ReactE
             </li>
           ))}
         </ul>
+      )}
+      {type?.commands && (
+        <CommandCard
+          row={row}
+          commands={type.commands}
+          units={new Map(type.channels.map((c) => [c.key, c.unit ?? null]))}
+          locked={locked}
+        />
       )}
       {type && type.channels.length > 0 && (
         <details>

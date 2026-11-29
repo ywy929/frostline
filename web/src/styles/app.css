@@ -38,7 +38,7 @@ button, input, select { font: inherit; color: inherit; }
 .clock { font-variant-numeric: tabular-nums; color: var(--muted); }
 
 .disclosure { position: relative; flex: none; }
-.disclosure > button, .page button, .project-bar select {
+.disclosure > button, .page button, .project-bar button, .project-bar select {
   min-height: 32px;
   padding: 4px 10px;
   border: 1px solid var(--border-strong);
@@ -273,3 +273,20 @@ table.devices tbody tr { cursor: pointer; }
 .command-state { margin: 0; }
 .command-state[data-phase="confirmed"] { color: var(--good-ink); }
 .command-state[data-phase="never"], .command-state[data-phase="rejected"], .command-state[data-phase="refused"], .command-state[data-phase="unsent"] { color: var(--bad-ink); }
+.lock-control { display: inline-flex; align-items: center; gap: 8px; }
+.confirm {
+  position: fixed;
+  inset: 20% 16px auto;
+  z-index: 40;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.confirm h2 { margin: 0; font-size: 18px; }
+.confirm p { margin: 0; }
+.confirm-actions { display: flex; gap: 8px; }

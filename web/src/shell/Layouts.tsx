@@ -4,6 +4,7 @@ import { useEffect, type ReactElement, type ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useProjects, type Project } from "../api/hierarchy";
 import { useSession, useSessionStore } from "../session/SessionProvider";
+import { LockControl } from "../control/Lock";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Header } from "./Header";
 import { page, pagePath, type PageDef } from "./pages";
@@ -83,9 +84,7 @@ function ProjectBar({ project, projects }: { project: Project; projects: Project
           {project.name}
         </span>
       )}
-      <span className="lock" data-locked={project.writeLocked}>
-        {project.writeLocked ? "Locked" : "Unlocked"}
-      </span>
+      <LockControl project={project} />
     </section>
   );
 }

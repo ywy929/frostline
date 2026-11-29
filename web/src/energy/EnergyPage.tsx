@@ -1,20 +1,21 @@
 // The energy page (§6): a month's metered energy by site, each zone counted once (its zone
 // meter's figure where it has one, else its meters'), flagged meters left out and named, days
 // with no reading said rather than zeroed, today kept apart and projected, and the month as CSV.
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactElement } from "react";
-import { INTERVALS } from "../api/queries";
-import { markOf } from "../devices/marks";
 import { useDevicesData } from "../devices/useDevicesData";
 import { localMidnight } from "../events/zoned";
 import { formatNumber } from "../readings";
-import { useSession, useSessionStore } from "../session/SessionProvider";
 import { useProject } from "../shell/project";
 import { localDate } from "../time";
 import { useUrlState } from "../url/useUrlState";
 import { countEnergy, type Meter } from "./count";
+import { metersOf, useGrowth } from "./useEnergy";
 
-const ENERGY = "energy.total";
+const nextDay = (day: string) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
 
 function monthDays(month: string, zone: string, now: Date): { days: string[]; from: Date; to: Date; today: string | null } | null {
   const first = localMidnight(`${month}-01`, zone);
@@ -52,37 +53,12 @@ export function energyCsv(meters: readonly Meter[], growth: ReadonlyMap<string, 
 
 export function EnergyPage(): ReactElement {
   const project = useProject()!;
-  const api = useSessionStore().api;
-  const tenant = useSession().tenant?.slug ?? "unknown";
   const now = new Date();
   const [url, patch] = useUrlState({ month: localDate(now, project.timezone).slice(0, 7) });
   const data = useDevicesData(project);
   const window_ = monthDays(url.month, project.timezone, now);
-  const meters = useMemo<Meter[]>(
-    () =>
-      data.rows.flatMap((d) => {
-        const type = data.types.get(d.typeId);
-        if (!d.zone || !type?.channels.some((c) => c.key === ENERGY && c.runningTotal)) return [];
-        const flag = d.flags.find((f) => f.channelKey === ENERGY);
-        return [{ id: d.id, name: d.name, zoneId: d.zone.id, zoneName: d.zone.name, kind: markOf(type.kind) === "zone meter" ? "zone" : "compressor", flagged: flag ? { state: flag.state, note: flag.note } : null } as Meter];
-      }),
-    [data.rows, data.types],
-  );
-  const growth = useQuery({
-    queryKey: ["energy", tenant, project.id, url.month],
-    queryFn: async () => {
-      const r = await api.get<{ series: { deviceId: string; points: { start: string; value: number }[] }[] }>(`/api/v1/sites/${project.id}/telemetry/aggregate`, {
-        channel: ENERGY,
-        bucket: "day",
-        fn: "growth",
-        from: window_!.from.toISOString(),
-        to: window_!.to.toISOString(),
-      });
-      return new Map(r.series.map((s) => [s.deviceId, new Map(s.points.map((p) => [localDate(new Date(p.start), project.timezone), p.value]))]));
-    },
-    enabled: window_ !== null,
-    refetchInterval: INTERVALS.slow,
-  });
+  const meters = useMemo(() => metersOf(data.rows, data.types), [data.rows, data.types]);
+  const growth = useGrowth(project, window_?.days[0] ?? null, window_ ? nextDay(window_.days.at(-1)!) : null);
   const count = useMemo(() => {
     if (!window_ || !growth.data) return null;
     const elapsed = window_.today ? (now.getTime() - localMidnight(window_.today, project.timezone)!.getTime()) / 86_400_000 : 0;

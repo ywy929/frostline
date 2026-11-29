@@ -320,3 +320,18 @@ table.devices tbody tr { cursor: pointer; }
 .block p { margin: 4px 0; }
 .kind-counts { margin: 8px 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .kind-counts a { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Events (§7). */
+.alarms { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.alarm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.alarm-body { min-width: 0; }
+.alarm-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; }
+.severity { padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--on-accent); }
+.severity-critical { background: var(--critical); }
+.severity-major { background: var(--bad-ink); }
+.severity-minor { background: var(--warn-ink); }
+.severity-warning { background: var(--muted); }
+.alarm-group { padding: 8px; border: 1px solid var(--border-strong); border-radius: 10px; }
+.alarms.children { margin-left: 16px; }
+.alarms-view { display: grid; gap: 10px; }
+@media (max-width: 639px) { .alarm { grid-template-columns: auto 1fr; } .alarm-actions { grid-column: 1 / -1; justify-content: start; } }

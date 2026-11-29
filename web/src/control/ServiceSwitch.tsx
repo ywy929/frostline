@@ -2,10 +2,11 @@
 // explains what it means, and takes an optional note. A poll that flips the device while the
 // form is open closes the form: the question no longer stands.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { DeviceRow } from "../devices/derive";
 import { useSessionStore } from "../session/SessionProvider";
 import { needs, usePermissions } from "../shell/permissions";
+import { ConfirmBox } from "./ConfirmBox";
 import { NOTE_MAX, noteLength, noteProblem } from "./note";
 import { refusal } from "./refusals";
 
@@ -17,21 +18,15 @@ export function ServiceSwitch({ row }: { row: DeviceRow }): ReactElement {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const title = useId();
   const action = row.inService ? "Take out of service" : "Return to service";
-
-  // The device changed under the form: close it.
-  useEffect(() => {
-    setAsking(false);
-  }, [row.inService]);
 
   const close = () => {
     setAsking(false);
     setNote("");
     setProblem(null);
-    trigger.current?.focus();
   };
+  // The device changed under the form: the question no longer stands.
+  useEffect(close, [row.inService]);
   const tooLong = noteProblem(note);
   const send = async () => {
     setBusy(true);
@@ -51,15 +46,12 @@ export function ServiceSwitch({ row }: { row: DeviceRow }): ReactElement {
   };
   return (
     <div className="service-switch">
-      <button ref={trigger} type="button" disabled={missing.length > 0} onClick={() => setAsking(true)}>
+      <button type="button" disabled={missing.length > 0} onClick={() => setAsking(true)}>
         {action}
       </button>
       {missing.length > 0 && <p className="muted small">{needs(missing)}</p>}
       {asking && (
-        <div className="confirm" role="dialog" aria-modal="true" aria-labelledby={title} onKeyDown={(e) => e.key === "Escape" && close()}>
-          <h2 id={title}>
-            {row.inService ? `Take ${row.name} out of service?` : `Return ${row.name} to service?`}
-          </h2>
+        <ConfirmBox title={row.inService ? `Take ${row.name} out of service?` : `Return ${row.name} to service?`} onCancel={close} canCancel={!busy}>
           <p>
             {row.inService
               ? "An out-of-service device raises no silence alarms and is left out of the tiles. Its readings are still kept."
@@ -81,11 +73,11 @@ export function ServiceSwitch({ row }: { row: DeviceRow }): ReactElement {
             <button type="button" disabled={busy || tooLong !== null} onClick={() => void send()}>
               {action}
             </button>
-            <button type="button" onClick={close}>
+            <button type="button" disabled={busy} onClick={close}>
               Cancel
             </button>
           </div>
-        </div>
+        </ConfirmBox>
       )}
     </div>
   );

@@ -56,29 +56,44 @@ export function CommandCard({ row, commands, units, locked }: { row: DeviceRow; 
   const [now, setNow] = useState(() => new Date());
   const missing = permissions.missing(["commands:write"]);
   const state = current ? lifecycle(current, { now, latest: latest.data ?? new Map(), intervalSeconds: row.settings?.intervalSeconds ?? null }) : null;
+  const history = useCommandsList(row.id);
 
-  // While a command is in flight, read the device every 2 s and move the clock.
+  // While a command is in flight, read the device (and, for an unknown outcome, its commands)
+  // every 2 s and move the clock; nothing while the tab is hidden.
   useEffect(() => {
     if (!state?.live) return;
     const t = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
       setNow(new Date());
-      void queries.invalidateQueries({ queryKey: ["device-latest"] });
+      void queries.invalidateQueries({ queryKey: ["device-latest"], predicate: (q) => q.queryKey[2] === row.id });
+      if (state.phase === "unknown") void history.refetch();
     }, INTERVALS.command);
     return () => window.clearInterval(t);
-  }, [state?.live, queries]);
+  }, [state?.live, state?.phase, queries, row.id]);
+
+  // An unknown outcome is settled by the device's own commands: one of this name sent since.
+  useEffect(() => {
+    if (state?.phase !== "unknown" || !current?.sentAt || !history.data) return;
+    const since = new Date(current.sentAt).getTime() - 10_000;
+    const found = history.data.items.find((c) => c.name === current.name && new Date(c.createdAt).getTime() >= since);
+    if (found) setCurrent(toState(found));
+  }, [history.data, state?.phase]);
 
   if (commands.length === 0) return null;
   const disabled = missing.length > 0 || locked || state?.phase === "sending";
   const send = async (name: string, params: Record<string, unknown>) => {
-    setCurrent({ name, params });
-    setNow(new Date());
+    const sentAt = new Date();
+    setCurrent({ name, params, sentAt: sentAt.toISOString() });
+    setNow(sentAt);
     try {
       const out = await api.post<CommandOut>(`/api/v1/devices/${row.id}/commands`, { name, params });
       setCurrent(toState(out));
       void queries.invalidateQueries({ queryKey: ["commands"] });
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError(0, "network", "Could not reach the server");
-      setCurrent({ name, params, sendError: { status: err.status, code: err.code, message: err.message } });
+      if (err.code === "site_write_locked") void queries.invalidateQueries({ queryKey: ["projects"] });
+      const detail = (err.details.errors as { msg?: string }[] | undefined)?.[0]?.msg;
+      setCurrent({ name, params, sentAt: sentAt.toISOString(), sendError: { status: err.status, code: err.code, message: err.message, ...(detail ? { detail } : {}) } });
     }
   };
   return (
@@ -96,7 +111,7 @@ export function CommandCard({ row, commands, units, locked }: { row: DeviceRow; 
         ) : null,
       )}
       {current && state && (
-        <p className="command-state small" role="status" data-phase={state.phase}>
+        <p className="command-state small" role={state.phase === "rejected" || state.phase === "refused" || state.phase === "never" ? "alert" : "status"} data-phase={state.phase}>
           {commandWords(current.name, current.params)}: {state.sentence}
         </p>
       )}

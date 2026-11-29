@@ -2,10 +2,11 @@
 // (control:arm). Changing it asks first, says what it means, and lists the lock's recent changes.
 // The lock refuses commands only: edits, flags and the in-service switch still go through.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { Project } from "../api/hierarchy";
 import { useSession, useSessionStore } from "../session/SessionProvider";
-import { usePermissions } from "../shell/permissions";
+import { needs, usePermissions } from "../shell/permissions";
+import { ConfirmBox } from "./ConfirmBox";
 import { formatTime } from "../time";
 
 interface LockEvent {
@@ -43,25 +44,30 @@ export function LockControl({ project }: { project: Project }): ReactElement {
   const api = useSessionStore().api;
   const queries = useQueryClient();
   const permissions = usePermissions();
-  const [asking, setAsking] = useState(false);
+  // What the person asked for, fixed when the box opens: a poll never turns "lock" into "unlock".
+  const [asking, setAsking] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const confirm = useRef<HTMLButtonElement>(null);
-  const title = useId();
   const label = (
     <span className="lock" data-locked={project.writeLocked}>
       {project.writeLocked ? "Locked" : "Unlocked"}
     </span>
   );
-  useEffect(() => {
-    if (asking) confirm.current?.focus();
-  }, [asking]);
-  if (permissions.missing(["control:arm"]).length > 0) return label;
-  const next = !project.writeLocked;
+  // The lock changed while the box was open (someone else): the question no longer stands.
+  useEffect(() => setAsking(null), [project.writeLocked]);
+  const missing = permissions.missing(["control:arm"]);
+  if (missing.length > 0) {
+    return (
+      <span className="lock-control">
+        {label}
+        <span className="muted small">{needs(missing)}</span>
+      </span>
+    );
+  }
+  const next = asking ?? !project.writeLocked;
   const close = () => {
-    setAsking(false);
-    trigger.current?.focus();
+    setAsking(null);
+    setProblem(null);
   };
   const change = async () => {
     setBusy(true);
@@ -80,20 +86,11 @@ export function LockControl({ project }: { project: Project }): ReactElement {
   return (
     <span className="lock-control">
       {label}
-      <button ref={trigger} type="button" onClick={() => setAsking(true)}>
+      <button type="button" onClick={() => setAsking(!project.writeLocked)}>
         {project.writeLocked ? "Unlock" : "Lock"}
       </button>
-      {asking && (
-        <div
-          className="confirm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={title}
-          onKeyDown={(e) => e.key === "Escape" && close()}
-        >
-          <h2 id={title}>
-            {next ? "Lock" : "Unlock"} {project.name}?
-          </h2>
+      {asking !== null && (
+        <ConfirmBox title={`${next ? "Lock" : "Unlock"} ${project.name}?`} onCancel={close} canCancel={!busy}>
           <p>
             {next
               ? "Commands to its devices will be refused until it is unlocked. Edits, sensor flags and service changes still go through."
@@ -106,14 +103,14 @@ export function LockControl({ project }: { project: Project }): ReactElement {
             </p>
           )}
           <div className="confirm-actions">
-            <button ref={confirm} type="button" disabled={busy} onClick={() => void change()}>
+            <button type="button" disabled={busy} onClick={() => void change()}>
               {next ? "Lock the project" : "Unlock the project"}
             </button>
-            <button type="button" onClick={close}>
+            <button type="button" disabled={busy} onClick={close}>
               Cancel
             </button>
           </div>
-        </div>
+        </ConfirmBox>
       )}
     </span>
   );

@@ -72,7 +72,8 @@ describe("phase 3 review: the shell", () => {
   test("a failed refresh after a good load keeps the page, with the notice (C1)", async () => {
     const server: Server = { me: "ok", sites: "ok" };
     const { store } = await app("/p/eastgate/devices", server);
-    expect(await screen.findByRole("heading", { name: "Devices" })).toBeInTheDocument();
+    await screen.findByText("This project has no devices."); // loaded, not the loading frame
+    expect(screen.getByRole("heading", { name: "Devices" })).toBeInTheDocument();
     server.me = "fail";
     await act(() => store.refresh());
     expect(screen.getByRole("heading", { name: "Devices" })).toBeInTheDocument();

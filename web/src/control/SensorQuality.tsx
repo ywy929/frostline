@@ -74,7 +74,16 @@ function Row({ deviceId, label, channelKey, flag, stale, allowed }: { deviceId: 
         ) : (
           <div className="flag-actions">
             {!stale && (
-              <button type="button" disabled={!allowed} onClick={() => setEditing(true)}>
+              <button
+                type="button"
+                disabled={!allowed}
+                onClick={() => {
+                  setState(flag?.state ?? "faulty");
+                  setNote(flag?.note ?? "");
+                  setProblem(null);
+                  setEditing(true);
+                }}
+              >
                 {flag ? "Edit" : "Flag"}
               </button>
             )}
@@ -99,7 +108,8 @@ export function SensorQuality({ row, type }: { row: DeviceRow; type: DeviceType 
   const missing = usePermissions().missing(["hierarchy:write"]);
   const declared = new Set((type?.channels ?? []).map((c) => c.key));
   const flags = new Map(row.flags.map((f) => [f.channelKey, f]));
-  const stale = row.flags.filter((f) => !declared.has(f.channelKey));
+  // Without the declarations nothing can be called undeclared: flags are listed as they are.
+  const stale = type ? row.flags.filter((f) => !declared.has(f.channelKey)) : row.flags;
   return (
     <section className="card" aria-label="Sensor quality">
       <h2>Sensor quality</h2>
@@ -119,7 +129,7 @@ export function SensorQuality({ row, type }: { row: DeviceRow; type: DeviceType 
             <Row key={c.key} deviceId={row.id} label={c.label || c.key} channelKey={c.key} flag={flags.get(c.key)} stale={false} allowed={missing.length === 0} />
           ))}
           {stale.map((f) => (
-            <Row key={f.channelKey} deviceId={row.id} label={f.channelKey} channelKey={f.channelKey} flag={f} stale allowed={missing.length === 0} />
+            <Row key={f.channelKey} deviceId={row.id} label={f.channelKey} channelKey={f.channelKey} flag={f} stale={type !== undefined} allowed={missing.length === 0} />
           ))}
         </tbody>
       </table>

@@ -122,6 +122,10 @@ export function DevicesPage(): ReactElement {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [jobOpen, setJobOpen] = useState(false);
   const commandMissing = usePermissions().missing(["commands:write"]);
+  useEffect(() => {
+    setSelected(new Set());
+    setJobOpen(false);
+  }, [project.id]);
   const toggle = (id: string) =>
     setSelected((s) => {
       const next = new Set(s);

@@ -73,7 +73,7 @@ export function DevicePanel({ row, type, project, decl, onRetry, onClose }: Prop
           </>
         )}
       </p>
-      <DeviceSummary row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} locked={project.writeLocked} />
+      <DeviceSummary key={row.id} row={row} type={type} zone={project.timezone} decl={decl} onRetry={onRetry} locked={project.writeLocked} />
       <Link to={links.device(project.slug, row.id)} state={{ list }}>
         Open the device page
       </Link>

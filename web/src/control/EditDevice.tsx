@@ -24,7 +24,11 @@ export function EditDevice({ row, project }: { row: DeviceRow; project: { id: st
   const [y, setY] = useState(row.plan ? String(row.plan.y) : "");
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The device as the form opened on it: only what the person changed from that is sent, so a
+  // change made elsewhere meanwhile is never undone.
+  const [base, setBase] = useState<{ name: string; zone: string; plan: { x: number; y: number } | null }>({ name: row.name, zone: row.zone?.id ?? "", plan: row.plan });
   const start = () => {
+    setBase({ name: row.name, zone: row.zone?.id ?? "", plan: row.plan });
     setName(row.name);
     setZone(row.zone?.id ?? "");
     setX(row.plan ? String(row.plan.x) : "");
@@ -35,8 +39,8 @@ export function EditDevice({ row, project }: { row: DeviceRow; project: { id: st
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const patch: Record<string, unknown> = {};
-    if (name.trim() && name.trim() !== row.name) patch.name = name.trim();
-    if (zone && zone !== row.zone?.id) patch.zoneId = zone;
+    if (name.trim() && name.trim() !== base.name) patch.name = name.trim();
+    if (zone && zone !== base.zone) patch.zoneId = zone;
     const hasX = x.trim() !== "";
     const hasY = y.trim() !== "";
     if (hasX !== hasY) return setProblem("Give both coordinates, or clear both.");
@@ -48,8 +52,8 @@ export function EditDevice({ row, project }: { row: DeviceRow; project: { id: st
       if (!Number.isFinite(px) || !Number.isFinite(py) || px < 0 || py < 0 || px > w || py > h) {
         return setProblem(`The place must be inside the plan: x 0 to ${w}, y 0 to ${h}.`);
       }
-      if (!row.plan || !same(px, row.plan.x) || !same(py, row.plan.y)) patch.plan = { x: px, y: py };
-    } else if (row.plan) {
+      if (!base.plan || !same(px, base.plan.x) || !same(py, base.plan.y)) patch.plan = { x: px, y: py };
+    } else if (base.plan) {
       patch.plan = null;
     }
     if (Object.keys(patch).length === 0) return setOpen(false);

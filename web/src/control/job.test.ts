@@ -1,6 +1,6 @@
 // The bulk setpoint job's scheduler (phase 5): four in flight, skips told apart from failures,
 // and a stop after 10 attempts when more than 20% failed.
-import { begin, finished, settle, start, type JobItem } from "./job";
+import { begin, finished, settle, start, stop, type JobItem } from "./job";
 
 const items = (n: number, over: Partial<JobItem> = {}): JobItem[] =>
   Array.from({ length: n }, (_, i) => ({ id: `d${i}`, name: `Device ${i}`, reporting: true, inService: true, capable: true, ...over }));
@@ -85,7 +85,8 @@ describe("running", () => {
   test("a person can stop it; what is in flight still settles", () => {
     let job = begin(items(6), { locked: false });
     job = start(job).job;
-    job = { ...job, stopped: "stopped" };
+    job = stop(job, "stopped");
+    expect(job.notRun.map((i) => i.id)).toEqual(["d4", "d5"]);
     expect(start(job).started).toEqual([]);
     job = settle(job, "d0", "sent");
     expect(job.results).toHaveLength(1);

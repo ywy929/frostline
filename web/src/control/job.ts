@@ -20,6 +20,8 @@ export interface Job {
   inFlight: JobItem[];
   results: { id: string; name: string; outcome: "sent" | "failed" }[];
   skipped: { id: string; name: string; reason: SkipReason }[];
+  /** Devices the job never started because it stopped first. */
+  notRun: { id: string; name: string }[];
   stopped: null | "too many failures" | "project locked" | "stopped";
 }
 
@@ -36,7 +38,7 @@ function reasonFor(item: JobItem, locked: boolean): SkipReason | null {
 }
 
 export function begin(items: readonly JobItem[], ctx: { locked: boolean }): Job {
-  const job: Job = { queue: [], inFlight: [], results: [], skipped: [], stopped: null };
+  const job: Job = { queue: [], inFlight: [], results: [], skipped: [], notRun: [], stopped: null };
   for (const item of items) {
     const reason = reasonFor(item, ctx.locked);
     if (reason) job.skipped.push({ id: item.id, name: item.name, reason });
@@ -51,6 +53,12 @@ export function start(job: Job): { job: Job; started: JobItem[] } {
   const room = Math.max(0, CONCURRENCY - job.inFlight.length);
   const started = job.queue.slice(0, room);
   return { job: { ...job, queue: job.queue.slice(room), inFlight: [...job.inFlight, ...started] }, started };
+}
+
+/** Stop the job: what was waiting is recorded as not run; what is in flight still settles. */
+export function stop(job: Job, reason: NonNullable<Job["stopped"]>): Job {
+  if (job.stopped) return job;
+  return { ...job, stopped: reason, queue: [], notRun: [...job.notRun, ...job.queue.map((q) => ({ id: q.id, name: q.name }))] };
 }
 
 export function settle(job: Job, id: string, outcome: Outcome): Job {
@@ -69,7 +77,8 @@ export function settle(job: Job, id: string, outcome: Outcome): Job {
   const results = [...job.results, { id, name: item.name, outcome }];
   const failed = results.filter((r) => r.outcome === "failed").length;
   const tooMany = results.length >= MIN_ATTEMPTS && failed / results.length > MAX_FAILED;
-  return { ...job, inFlight, results, stopped: job.stopped ?? (tooMany ? "too many failures" : null) };
+  const next = { ...job, inFlight, results };
+  return tooMany ? stop(next, "too many failures") : next;
 }
 
 export function finished(job: Job): boolean {

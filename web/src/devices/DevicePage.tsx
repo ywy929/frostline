@@ -215,5 +215,5 @@ export function DevicePage(): ReactElement {
       </section>
     );
   }
-  return <Detail row={row} type={data.types.get(row.typeId)} rows={data.rows} decl={data.decl} onRetry={data.retryReadings} />;
+  return <Detail key={row.id} row={row} type={data.types.get(row.typeId)} rows={data.rows} decl={data.decl} onRetry={data.retryReadings} />;
 }

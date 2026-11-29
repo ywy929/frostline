@@ -13,10 +13,13 @@ export interface CommandState {
   error?: { message?: string } | null;
   retryable?: boolean | null;
   /** The request itself failed: no answer from sentrel, or a refusal before any command. */
-  sendError?: { status: number; code: string; message: string };
+  sendError?: { status: number; code: string; message: string; detail?: string };
+  /** When the console sent it: an unknown outcome is checked against the device's commands until
+   * the wait runs out. */
+  sentAt?: string;
 }
 
-export type Phase = "sending" | "unsent" | "refused" | "pending" | "rejected" | "sent" | "unconfirmed" | "confirmed" | "never";
+export type Phase = "sending" | "unsent" | "refused" | "unknown" | "lost" | "pending" | "rejected" | "sent" | "unconfirmed" | "confirmed" | "never";
 
 export interface Lifecycle {
   phase: Phase;
@@ -50,6 +53,14 @@ export function lifecycle(
       };
     }
     if (cmd.sendError.status === 403) return { phase: "refused", sentence: "You do not have permission to send commands.", live: false };
+    if (cmd.sendError.status >= 500) {
+      // The server may have sent it before failing: never invite a second send blindly.
+      const since = cmd.sentAt ? new Date(cmd.sentAt).getTime() : ctx.now.getTime();
+      const wait = Math.max(MIN_WAIT_S, 3 * (ctx.intervalSeconds ?? 0)) * 1000;
+      if (ctx.now.getTime() - since <= wait) return { phase: "unknown", sentence: "The server did not say whether it was sent. Checking…", live: true };
+      return { phase: "lost", sentence: "No record of it reached the device's commands; it was most likely not sent.", live: false };
+    }
+    if (cmd.sendError.status === 422 && cmd.sendError.detail) return { phase: "refused", sentence: `Not sent: ${cmd.sendError.detail}.`, live: false };
     return { phase: "refused", sentence: `Not sent: ${cmd.sendError.message}`, live: false };
   }
   if (!cmd.status) return { phase: "sending", sentence: "Sending…", live: true };

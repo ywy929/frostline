@@ -5,6 +5,7 @@ import { DevicesSection } from "./devices/DevicesSection";
 import { EnergyPage } from "./energy/EnergyPage";
 import { EventsPage } from "./events/EventsPage";
 import { ReportPage } from "./report/ReportPage";
+import { SchedulingPage } from "./scheduling/SchedulingPage";
 import { Overview } from "./sites/Overview";
 import { SitesPage } from "./sites/SitesPage";
 import { Placeholder } from "./pages/Placeholder";
@@ -33,6 +34,7 @@ const CONTENT: Record<string, () => ReactElement> = {
   events: EventsPage,
   energy: EnergyPage,
   report: ReportPage,
+  scheduling: SchedulingPage,
 };
 
 export function AppRoutes(): ReactElement {

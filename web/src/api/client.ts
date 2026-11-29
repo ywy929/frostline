@@ -1,0 +1,94 @@
+// The one way the console talks to sentrel. It attaches the token, turns sentrel's error
+// envelope into an ApiError, and signs out once on a 401, however many calls get one.
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export interface SessionPort {
+  token(): string | null;
+  signOut(reason: "expired" | "signed-out"): void;
+}
+
+type Params = Record<string, string | number | boolean | undefined | null>;
+
+export interface Api {
+  get<T>(path: string, params?: Params): Promise<T>;
+  post<T>(path: string, body?: unknown): Promise<T>;
+  patch<T>(path: string, body?: unknown): Promise<T>;
+  put<T>(path: string, body?: unknown): Promise<T>;
+  del<T = void>(path: string): Promise<T>;
+}
+
+function query(params?: Params): string {
+  if (!params) return "";
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) q.set(k, String(v));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+export function createClient({
+  base = "",
+  fetchImpl = (...a) => fetch(...a),
+  session,
+}: {
+  base?: string;
+  fetchImpl?: typeof fetch;
+  session: SessionPort;
+}): Api {
+  let signingOut = false;
+
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers = new Headers({ accept: "application/json" });
+    const token = session.token();
+    if (token) headers.set("authorization", `Bearer ${token}`);
+    if (body !== undefined) headers.set("content-type", "application/json");
+    let r: Response;
+    try {
+      r = await fetchImpl(`${base}${path}`, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch {
+      throw new ApiError(0, "network", "Could not reach the server");
+    }
+    if (r.status === 401 && token) {
+      if (!signingOut) {
+        signingOut = true;
+        session.signOut("expired");
+      }
+    }
+    if (!r.ok) {
+      const envelope = (await r.json().catch(() => null)) as {
+        error?: { code?: string; message?: string; details?: Record<string, unknown> };
+      } | null;
+      const e = envelope?.error;
+      throw new ApiError(
+        r.status,
+        e?.code ?? (r.status >= 500 ? "unavailable" : "error"),
+        e?.message ?? `The server answered ${r.status}`,
+        e?.details ?? {},
+      );
+    }
+    if (r.status === 204) return undefined as T;
+    return (await r.json()) as T;
+  }
+
+  return {
+    get: (path, params) => call("GET", `${path}${query(params)}`),
+    post: (path, body) => call("POST", path, body ?? {}),
+    patch: (path, body) => call("PATCH", path, body ?? {}),
+    put: (path, body) => call("PUT", path, body ?? {}),
+    del: (path) => call("DELETE", path),
+  };
+}

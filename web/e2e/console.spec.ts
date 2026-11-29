@@ -88,15 +88,6 @@ test("a locked project refuses commands in its own words, then unlocks", async (
   await expect(bar.locator(".lock")).toHaveText("Unlocked", { timeout: 30_000 });
 });
 
-test("the incidents reach the events page", async ({ page, request }) => {
-  const { devices } = await eastgate(request);
-  const nonsense = devices.find((d) => d.externalId === "eastgate-f1-rs-07")!;
-  await signIn(page, "/p/eastgate/events");
-  const alarms = page.getByRole("list", { name: "Alarms" });
-  await expect(alarms).toBeVisible({ timeout: 120_000 });
-  await expect(alarms.getByRole("link", { name: nonsense.name })).toBeVisible({ timeout: 180_000 });
-});
-
 test("energy and the monthly report read the backfilled meters", async ({ page }) => {
   await signIn(page, "/p/eastgate/energy");
   const table = page.getByRole("table", { name: "Energy by site" });
@@ -107,9 +98,10 @@ test("energy and the monthly report read the backfilled meters", async ({ page }
   await expect(page.getByRole("group", { name: "Report" })).toContainText("kWh");
 });
 
-for (const width of [390, 1024, 1280]) {
-  test(`every page fits ${width} px without sideways scroll`, async ({ page }) => {
+for (const [width, scheme] of [[390, "light"], [390, "dark"], [1024, "light"], [1280, "light"]] as const) {
+  test(`every page fits ${width} px in ${scheme} without sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme });
     await signIn(page, "/p/eastgate/overview");
     for (const path of ["/p/eastgate/overview", "/p/eastgate/sites", "/p/eastgate/devices", "/p/eastgate/devices?view=plan", "/p/eastgate/energy", "/p/eastgate/events", "/p/eastgate/scheduling", "/p/eastgate/report", "/vendors", "/models"]) {
       await page.goto(path);

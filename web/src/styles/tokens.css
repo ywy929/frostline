@@ -1,0 +1,93 @@
+/* The console's colours. Nothing else in the source names a colour; a test checks it, and
+   another checks these pairs meet their contrast targets in light and dark. */
+:root {
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --ink: #15202b;
+  --muted: #55606b;
+  --border: #d5dade;
+  --border-strong: #7d8791;
+  --accent: #0b5f8a;
+  --on-accent: #ffffff;
+  --focus: #0b5f8a;
+  --good: #2f8f4f;
+  --warn: #b86e00;
+  --bad: #d0342c;
+  --unknown: #6f7a85;
+  --good-ink: #1d6b3b;
+  --warn-ink: #8a4b00;
+  --bad-ink: #a4161a;
+  --info-ink: #0b5f8a;
+  --critical: #a4161a;
+  --major: #d0342c;
+  --minor: #b86e00;
+  --warning: #8a6d00;
+  --sample-ink: #6b4300;
+  --sample-bg: #fdf0d5;
+  --register-ink: #0b4f6c;
+  --register-bg: #e2f1f7;
+  --row-hover: #eef2f5;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1418;
+    --surface: #171e24;
+    --ink: #e6ecf0;
+    --muted: #a3adb6;
+    --border: #2b343b;
+    --border-strong: #6b7782;
+    --accent: #6cc3df;
+    --on-accent: #062430;
+    --focus: #6cc3df;
+    --good: #4fbf75;
+    --warn: #e0a030;
+    --bad: #ff6b61;
+    --unknown: #8a96a1;
+    --good-ink: #6fd394;
+    --warn-ink: #f3b23c;
+    --bad-ink: #ff8a80;
+    --info-ink: #6cc3df;
+    --critical: #ff6b61;
+    --major: #ff8a65;
+    --minor: #e0a030;
+    --warning: #d9c24a;
+    --sample-ink: #f3c66b;
+    --sample-bg: #33270f;
+    --register-ink: #8fd3ea;
+    --register-bg: #12303a;
+    --row-hover: #1e272e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0f1418;
+  --surface: #171e24;
+  --ink: #e6ecf0;
+  --muted: #a3adb6;
+  --border: #2b343b;
+  --border-strong: #6b7782;
+  --accent: #6cc3df;
+  --on-accent: #062430;
+  --focus: #6cc3df;
+  --good: #4fbf75;
+  --warn: #e0a030;
+  --bad: #ff6b61;
+  --unknown: #8a96a1;
+  --good-ink: #6fd394;
+  --warn-ink: #f3b23c;
+  --bad-ink: #ff8a80;
+  --info-ink: #6cc3df;
+  --critical: #ff6b61;
+  --major: #ff8a65;
+  --minor: #e0a030;
+  --warning: #d9c24a;
+  --sample-ink: #f3c66b;
+  --sample-bg: #33270f;
+  --register-ink: #8fd3ea;
+  --register-bg: #12303a;
+  --row-hover: #1e272e;
+  color-scheme: dark;
+}

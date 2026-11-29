@@ -1,0 +1,91 @@
+@import "./tokens.css";
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--muted); }
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; text-decoration: none; color: var(--ink); }
+.nav-ops { display: flex; gap: 4px; min-width: 0; }
+.nav-ops a {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-ops a.active { background: var(--row-hover); font-weight: 600; }
+.spacer { flex: 1; }
+.clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.menu { position: relative; }
+.menu > button, .page button, .project-bar select {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 10;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+.menu-list [role="menuitem"] {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-list [role="menuitem"]:hover { background: var(--row-hover); }
+
+.project-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.lock { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 12px; }
+.lock[data-locked="true"] { color: var(--warn-ink); border-color: var(--warn); }
+
+.access-notice { margin: 0; padding: 6px 16px; background: var(--sample-bg); color: var(--sample-ink); }
+.page { max-width: 1280px; margin: 0 auto; padding: 16px; }
+.project-list { list-style: none; padding: 0; display: grid; gap: 6px; }
+
+.sign-in { max-width: 360px; margin: 10vh auto; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.sign-in form, .sign-in fieldset { display: grid; gap: 12px; }
+.sign-in label { display: grid; gap: 4px; }
+.sign-in input { padding: 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); }
+.sign-in button { padding: 8px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sign-in [role="alert"] { color: var(--bad-ink); margin: 0; }
+.notice { color: var(--warn-ink); }

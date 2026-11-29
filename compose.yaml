@@ -1,0 +1,12 @@
+name: frostline
+
+# The console only. sentrel runs from its own repository's compose (the demo profile, with
+# SENTREL_SEED_EASTGATE=true) and listens on 127.0.0.1:8000; the console reaches it there.
+services:
+  pages:
+    build: web
+    ports:
+      - "127.0.0.1:8650:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

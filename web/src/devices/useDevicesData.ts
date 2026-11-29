@@ -2,7 +2,7 @@
 // (§3.1), not on every render.
 import { useMemo } from "react";
 import { ApiError } from "../api/client";
-import { rowsOf, useDeviceTypes, useExpectedDefrost, useLatest, useSiteStatus } from "../api/devices";
+import { rowsOf, useDeviceTypes, useExpectedDefrost, useLatest, useSiteStatus, type DeviceType } from "../api/devices";
 import type { Project } from "../api/hierarchy";
 import type { DeclState } from "./Readings";
 
@@ -43,7 +43,7 @@ export function useDevicesData(project: Project) {
     readingsStale,
     typesReady: types.data !== undefined,
     rows,
-    types: types.data ?? new Map(),
+    types: types.data ?? new Map<string, DeviceType>(),
     latest: latest.data ?? new Map(),
     decl,
     retryReadings: () => {

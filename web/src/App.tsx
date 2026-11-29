@@ -2,6 +2,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DevicesSection } from "./devices/DevicesSection";
+import { EnergyPage } from "./energy/EnergyPage";
 import { EventsPage } from "./events/EventsPage";
 import { Overview } from "./sites/Overview";
 import { SitesPage } from "./sites/SitesPage";
@@ -29,6 +30,7 @@ const CONTENT: Record<string, () => ReactElement> = {
   sites: SitesPage,
   overview: Overview,
   events: EventsPage,
+  energy: EnergyPage,
 };
 
 export function AppRoutes(): ReactElement {

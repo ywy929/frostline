@@ -17,12 +17,13 @@ const GENERIC = "M3 3h10v10H3z";
 export function markOf(kind: string | null): string | null {
   if (!kind) return null;
   const k = kind.toLowerCase();
-  if (k.includes("camera")) return "camera";
-  if (k.includes("zone meter")) return "zone meter";
-  if (k.includes("meter")) return "meter";
-  if (k.includes("controller")) return "controller";
-  if (k.includes("door")) return "door";
-  if (k.includes("probe") || k.includes("sensor")) return "probe";
+  const has = (word: string) => new RegExp(`\\b${word}\\b`).test(k);
+  if (has("camera")) return "camera";
+  if (has("zone meter")) return "zone meter";
+  if (has("meter")) return "meter";
+  if (has("controller")) return "controller";
+  if (has("door")) return "door";
+  if (has("probe") || has("sensor")) return "probe";
   return null;
 }
 

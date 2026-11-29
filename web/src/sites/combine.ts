@@ -59,21 +59,43 @@ export function combineSite(
     }
     const numbers = values.filter((v): v is typeof v & { value: number } => typeof v.value === "number");
     if (decl.additive) {
-      const meters = numbers.filter((v) => markOf(types.get(v.device.typeId)?.kind ?? null) === "zone meter");
-      if (meters.length > 0) {
-        const total = meters.reduce((s, v) => s + v.value, 0);
-        out.push({ key, label, text: formatNumber(total), unit: decl.unit ?? null, note: flagNote ?? "from the room's meter" });
-        continue;
+      // Zone by zone: a zone meter's figure replaces its own zone's meters, never another's.
+      const isSummary = (d: DeviceRow) => markOf(types.get(d.typeId)?.kind ?? null) === "zone meter";
+      let used = 0;
+      let counted = 0;
+      let total = 0;
+      let fromMeters = 0;
+      let zonesWithFigure = 0;
+      const zoneIds = [...new Set(declaring.map((d) => d.zone?.id ?? ""))];
+      for (const zoneId of zoneIds) {
+        const inZone = numbers.filter((v) => (v.device.zone?.id ?? "") === zoneId);
+        const summary = inZone.filter((v) => isSummary(v.device));
+        if (summary.length > 0) {
+          total += summary.reduce((s, v) => s + v.value, 0);
+          used += summary.length;
+          counted += summary.length;
+          fromMeters += 1;
+          zonesWithFigure += 1;
+          continue;
+        }
+        let own = inZone.filter((v) => !isSummary(v.device));
+        if (decl.period) {
+          const newest = own.reduce((m, v) => (v.ts > m ? v.ts : m), "");
+          own = own.filter((v) => v.ts === newest);
+        }
+        counted += declaring.filter((d) => (d.zone?.id ?? "") === zoneId && !isSummary(d)).length;
+        if (own.length === 0) continue;
+        total += own.reduce((s, v) => s + v.value, 0);
+        used += own.length;
+        zonesWithFigure += 1;
       }
-      const devices = declaring.filter((d) => markOf(types.get(d.typeId)?.kind ?? null) !== "zone meter");
-      let used = numbers.filter((v) => markOf(types.get(v.device.typeId)?.kind ?? null) !== "zone meter");
-      if (decl.period) {
-        const newest = used.reduce((m, v) => (v.ts > m ? v.ts : m), "");
-        used = used.filter((v) => v.ts === newest);
-      }
-      if (used.length === 0) continue;
-      const total = used.reduce((s, v) => s + v.value, 0);
-      const over = used.length === devices.length ? `summed over ${plural(used.length, "device")}` : `summed over ${used.length} of ${plural(devices.length, "device")}`;
+      if (zonesWithFigure === 0) continue;
+      const over =
+        fromMeters === zonesWithFigure && used === counted
+          ? `from the room's meter${fromMeters === 1 ? "" : "s"}`
+          : used === counted
+            ? `summed over ${plural(used, "device")}`
+            : `summed over ${used} of ${plural(counted, "device")}`;
       out.push({ key, label, text: formatNumber(total), unit: decl.unit ?? null, note: flagNote ? `${over}; ${flagNote}` : over });
       continue;
     }

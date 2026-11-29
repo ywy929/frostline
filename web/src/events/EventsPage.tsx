@@ -27,7 +27,7 @@ export function EventsPage(): ReactElement {
       {url.view === "activity" ? (
         <ActivityView project={project} rows={data.rows} />
       ) : (
-        <AlarmsView project={project} rows={data.rows} statusLoaded={data.status.data !== undefined} />
+        <AlarmsView project={project} rows={data.rows} statusLoaded={data.status.data !== undefined} statusFailed={data.status.isError} />
       )}
     </section>
   );

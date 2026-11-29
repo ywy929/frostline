@@ -43,7 +43,10 @@ export function Overview(): ReactElement {
           figures: combineSite(rows, data.types, data.latest, { now, zone: project.timezone }),
         };
       });
-  }, [data.rows, data.status.data, data.types, data.latest]);
+  }, [data.rows, data.status.data, data.types, data.latest, project.timezone]);
+  // Alarms on no device (a silent gateway) belong to no service, but are never left unsaid.
+  const gatewayAlarms = (data.status.data?.alarms ?? []).filter((a) => a.state !== "shelved" && !a.device);
+  const gatewayWorst = SEVERITY.find((s) => gatewayAlarms.some((a) => a.severity === s)) ?? null;
 
   if (data.status.data === undefined) {
     return data.status.isError ? (
@@ -71,6 +74,13 @@ export function Overview(): ReactElement {
           The overview could not be refreshed. What you see is the last good read.
         </p>
       )}
+      {gatewayAlarms.length > 0 && (
+        <p className="notice">
+          <Link to={links.events(project.slug)}>
+            {gatewayAlarms.length} open alarm{gatewayAlarms.length === 1 ? "" : "s"} on a gateway · worst {gatewayWorst}
+          </Link>
+        </p>
+      )}
       {blocks.length === 0 && <p>This project has no devices.</p>}
       <div className="blocks">
         {blocks.map((b) => (
@@ -95,7 +105,7 @@ export function Overview(): ReactElement {
               {b.alarms === 0 ? (
                 <span className="muted">No open alarms</span>
               ) : (
-                <Link to={links.events(project.slug, b.service ? { service: b.service } : {})}>
+                <Link to={links.events(project.slug)}>
                   {plural(b.alarms, "open alarm")} · worst {b.worst}
                 </Link>
               )}
@@ -103,9 +113,10 @@ export function Overview(): ReactElement {
             {data.decl === "ready" && b.figures.length > 0 && (
               <ul className="readings">
                 {b.figures.map((f) => (
-                  <li key={f.key} title={f.note ?? undefined}>
+                  <li key={f.key}>
                     <span className="reading-label">{f.label}</span> <span className="reading-value">{f.text}</span>
                     {f.unit ? <span className="reading-unit"> {f.unit}</span> : null}
+                    {f.note ? <span className="muted small"> · {f.note}</span> : null}
                   </li>
                 ))}
               </ul>

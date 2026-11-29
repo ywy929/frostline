@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { BulkJob } from "../control/BulkJob";
 import { needs, usePermissions } from "../shell/permissions";
+import { SearchBox } from "../shell/SearchBox";
 import { Freshness } from "./Freshness";
 import { useProject } from "../shell/project";
 import { useUrlState } from "../url/useUrlState";
@@ -41,34 +42,6 @@ function useNow(ms = 30_000): Date {
     return () => window.clearInterval(t);
   }, [ms]);
   return now;
-}
-
-/** Local text, written to the address as the person types; it follows the address only when the
- * address changes from elsewhere (Back, Forward, a link) (§3.5). */
-function SearchBox({ value, onChange }: { value: string; onChange: (q: string) => void }): ReactElement {
-  const [text, setText] = useState(value);
-  const written = useRef(value);
-  useEffect(() => {
-    if (value !== written.current) {
-      written.current = value;
-      setText(value);
-    }
-  }, [value]);
-  return (
-    <label className="search">
-      <span className="sr-only">Search devices</span>
-      <input
-        type="search"
-        placeholder="Search name or vendor id"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          written.current = e.target.value.trim();
-          onChange(written.current);
-        }}
-      />
-    </label>
-  );
 }
 
 export function DevicesPage(): ReactElement {
@@ -264,7 +237,7 @@ export function DevicesPage(): ReactElement {
             <span className="sr-only"> (remove)</span>
           </button>
         )}
-        <SearchBox value={filters.q} onChange={(q) => change({ q })} />
+        <SearchBox label="Search devices" placeholder="Search name or vendor id" value={filters.q} onChange={(q) => change({ q })} />
         {chips.length > 0 && (
           <div className="chips" role="group" aria-label="Kinds">
             {chips.map((c) => {

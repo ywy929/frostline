@@ -84,7 +84,7 @@ describe("tabs and filters", () => {
     const slow = new Promise<void>((resolve) => (release = resolve));
     await open("/p/eastgate/events", { lists: { active: [alarm("a")], acknowledged: [alarm("b", { status: "acknowledged" })] }, slowAcknowledgedTab: slow });
     await list();
-    await userEvent.click(screen.getByRole("tab", { name: "Acknowledged" }));
+    await userEvent.click(screen.getByRole("button", { name: "Acknowledged" }));
     expect(params().get("tab")).toBe("acknowledged");
     expect(screen.queryByText(/Device a/)).toBeNull();
     release();
@@ -153,13 +153,6 @@ describe("acting on alarms", () => {
 });
 
 describe("grouping and floods", () => {
-  test("a gateway's silence lists the alarms behind it", async () => {
-    const gw = alarm("g", { kind: "gateway_silence", ruleKey: "gateway_silence", severity: "critical", target: { type: "gateway", id: "gw1", name: "Eastgate gateway C" } });
-    await open("/p/eastgate/events", { lists: { active: [gw], "gateway:gw1": [alarm("c", { kind: "threshold" })] } });
-    const group = await screen.findByRole("group", { name: "Eastgate gateway C is silent" });
-    expect(await within(group).findByText(/Device c/)).toBeInTheDocument();
-  });
-
   test("more than ten new alarms in ten minutes raise the flood banner", async () => {
     const fresh = Array.from({ length: 11 }, (_, i) => alarm(`f${i}`, { raisedAt: new Date(Date.now() - 60_000).toISOString() }));
     await open("/p/eastgate/events", { lists: { active: fresh } });

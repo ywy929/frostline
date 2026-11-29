@@ -95,11 +95,11 @@ const DEFROST_MINUTES = 30;
 const BATCH = 100;
 
 /** Every page of a list; one failed page fails the whole read (§11.4). */
-export async function fetchAllPages<T>(api: Api, path: string): Promise<T[]> {
+export async function fetchAllPages<T>(api: Api, path: string, params: Record<string, string> = {}): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | null = null;
   do {
-    const page: Page<T> = await api.get<Page<T>>(path, { limit: 200, cursor });
+    const page: Page<T> = await api.get<Page<T>>(path, { ...params, limit: 200, cursor });
     out.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);

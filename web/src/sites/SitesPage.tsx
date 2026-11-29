@@ -1,7 +1,8 @@
 // The sites page (§3.19): each sentrel zone is a site, with its device count, how many monitored
 // devices report, its open alarms with the worst severity, and up to three combined figures.
 // Three tiles count the sites and filter the list; a site opens a panel of its devices.
-import { useMemo, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactElement } from "react";
+import { useMedia } from "../shell/useMedia";
 import { Link } from "react-router-dom";
 import type { StatusAlarm } from "../api/devices";
 import { statusOf, type DeviceRow } from "../devices/derive";
@@ -51,7 +52,7 @@ export function SitesPage(): ReactElement {
       site.figures = combineSite(site.devices, data.types, data.latest, { now, zone: project.timezone });
     }
     return [...byZone.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
-  }, [data.rows, data.status.data, data.types, data.latest]);
+  }, [data.rows, data.status.data, data.types, data.latest, project.timezone]);
 
   if (data.status.data === undefined) {
     return data.status.isError ? (
@@ -164,26 +165,59 @@ export function SitesPage(): ReactElement {
           </table>
         </div>
       )}
-      {open && (
-        <aside className="device-panel" aria-label={open.name} onKeyDown={(e) => e.key === "Escape" && patch({ site: "" })}>
-          <div className="panel-head">
-            <h2>{open.name}</h2>
-            <button type="button" aria-label="Close the panel" onClick={() => patch({ site: "" })}>
-              ×
-            </button>
-          </div>
-          <ul className="changes">
-            {open.devices.map((d) => (
-              <li key={d.id}>
-                <Link to={links.device(project.slug, d.id)}>{d.name}</Link> <StatusIndicator row={d} />
-              </li>
-            ))}
-          </ul>
-          <Link to={links.devicesAt(project.slug, open.id)}>
-            All {plural(open.devices.length, "device")} in the list
-          </Link>
-        </aside>
-      )}
+      {open && <SitePanel site={open} project={project} onClose={() => patch({ site: "" })} />}
     </section>
+  );
+}
+
+/** A site's panel: like a device's, it takes focus, keeps it while it covers the page (below
+ * 1024 px it is a dialog), closes on Escape and hands focus back to the site that opened it. */
+function SitePanel({ site, project, onClose }: { site: Site; project: { slug: string }; onClose: () => void }): ReactElement {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLElement>(null);
+  const narrow = useMedia("(max-width: 1023px)");
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    heading.current?.focus();
+    return () => {
+      if (opener && document.contains(opener)) opener.focus();
+    };
+  }, [site.id]);
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    if (e.key !== "Tab" || !narrow || !box.current) return;
+    const items = [...box.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])")];
+    if (items.length === 0) return;
+    if (e.shiftKey && document.activeElement === items[0]) {
+      e.preventDefault();
+      items.at(-1)!.focus();
+    } else if (!e.shiftKey && document.activeElement === items.at(-1)) {
+      e.preventDefault();
+      items[0]!.focus();
+    }
+  };
+  return (
+    <aside ref={box} className="device-panel" aria-label={site.name} {...(narrow ? { role: "dialog", "aria-modal": true } : {})} onKeyDown={onKey}>
+      <div className="panel-head">
+        <h2 ref={heading} tabIndex={-1}>
+          {site.name}
+        </h2>
+        <button type="button" aria-label="Close the panel" onClick={onClose}>
+          ×
+        </button>
+      </div>
+      <ul className="changes">
+        {site.devices.map((d) => (
+          <li key={d.id}>
+            <Link to={links.device(project.slug, d.id)}>{d.name}</Link> <StatusIndicator row={d} />
+          </li>
+        ))}
+      </ul>
+      <Link to={links.devicesAt(project.slug, site.id)}>All {plural(site.devices.length, "device")} in the list</Link>
+    </aside>
   );
 }

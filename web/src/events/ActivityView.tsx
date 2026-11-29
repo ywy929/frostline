@@ -2,7 +2,7 @@
 // vendor events), newest first, fifty a page, with older pages by cursor. The type and device
 // filters are held in the address and sent to sentrel.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Link } from "react-router-dom";
 import { INTERVALS } from "../api/queries";
 import type { DeviceRow } from "../devices/derive";
@@ -10,6 +10,7 @@ import { links } from "../links";
 import { useSession, useSessionStore } from "../session/SessionProvider";
 import { formatTime } from "../time";
 import { useUrlState } from "../url/useUrlState";
+import { useCursors } from "./alarms";
 
 interface EventOut {
   id: string;
@@ -30,14 +31,16 @@ export function ActivityView({ project, rows }: { project: { id: string; slug: s
   const api = useSessionStore().api;
   const tenant = useSession().tenant?.slug ?? "unknown";
   const [url, patch] = useUrlState({ type: "", device: "" });
-  const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  // A change of filter or project starts again from the newest: a cursor belongs to its list.
+  const [cursors, setCursors] = useCursors([url.type, url.device, project.id].join("|"));
+  const typeOk = url.type === "" || /^[a-z][a-z0-9_.-]{0,63}$/.test(url.type);
   const cursor = cursors.at(-1) ?? null;
   const q = useQuery({
-    queryKey: ["events", tenant, project.id, url.type, url.device, cursor],
+    queryKey: ["events", tenant, project.id, typeOk ? url.type : "", url.device, cursor],
     queryFn: () =>
       api.get<{ items: EventOut[]; nextCursor: string | null }>("/api/v1/events", {
         siteId: project.id,
-        type: url.type || undefined,
+        type: typeOk && url.type ? url.type : undefined,
         deviceId: url.device || undefined,
         cursor,
         limit: 50,
@@ -54,12 +57,10 @@ export function ActivityView({ project, rows }: { project: { id: string; slug: s
             type="text"
             value={url.type}
             placeholder="for example door.open"
-            onChange={(e) => {
-              setCursors([null]);
-              patch({ type: e.target.value.trim() });
-            }}
+            onChange={(e) => patch({ type: e.target.value.trim() })}
           />
         </label>
+        {!typeOk && <span className="field-error small">A type is lowercase letters, digits, dots and dashes, like door.open.</span>}
         {url.device && (
           <button type="button" className="chip-toggle named-filter" onClick={() => patch({ device: "" })}>
             Device: {names.get(url.device) ?? "not in this project"} <span aria-hidden="true">×</span>

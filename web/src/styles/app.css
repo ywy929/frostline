@@ -336,3 +336,7 @@ table.devices tbody tr { cursor: pointer; }
 .alarms-view { display: grid; gap: 10px; }
 @media (max-width: 639px) { .alarm { grid-template-columns: auto 1fr; } .alarm-actions { grid-column: 1 / -1; justify-content: start; } }
 .trend .bar { fill: var(--accent); }
+.thresholds { display: grid; gap: 8px; max-width: 480px; }
+.thresholds label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.thresholds input { padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
+[data-highlight="true"] { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }

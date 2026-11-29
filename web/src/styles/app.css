@@ -315,3 +315,8 @@ table.devices tbody tr { cursor: pointer; }
 .page .link-button { min-height: 0; padding: 0; border: 0; background: none; }
 .sites-page[data-panel="open"] { margin-right: 0; }
 @media (min-width: 1024px) { .sites-page[data-panel="open"] { margin-right: 380px; } }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.block h2 { margin: 0; }
+.block p { margin: 4px 0; }
+.kind-counts { margin: 8px 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.kind-counts a { display: inline-flex; align-items: center; gap: 4px; }

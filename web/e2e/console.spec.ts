@@ -88,17 +88,27 @@ test("a locked project refuses commands in its own words, then unlocks", async (
   await expect(bar.locator(".lock")).toHaveText("Unlocked", { timeout: 30_000 });
 });
 
-test("energy and the monthly report read the backfilled meters", async ({ page }) => {
+test("energy counts each room once on Eastgate's seeded meters, and the report reads the backfilled year", async ({ page }) => {
   await signIn(page, "/p/eastgate/energy");
   const table = page.getByRole("table", { name: "Energy by site" });
   await expect(table).toBeVisible({ timeout: 60_000 });
-  await expect(table.getByRole("row", { name: /Freezer 1/ })).toContainText(/\d/);
+  // Eastgate's freezers have a zone (summary) meter; its chillers only compressor meters.
+  // A room is counted from one or the other, never both.
+  for (const [room, source] of [["Freezer 1", /^the room's meter on \d+ days?$/], ["Chiller 1", /^its compressor meters$/]] as const) {
+    const row = table.getByRole("row", { name: room, exact: true });
+    await expect(row.getByRole("cell").nth(2)).toHaveText(source);
+    const kwh = Number((await row.getByRole("cell").nth(0).innerText()).replace(/,/g, ""));
+    expect(kwh, room).toBeGreaterThan(0);
+  }
   await page.getByRole("link", { name: "Monthly report" }).click();
-  await expect(page.getByRole("img", { name: /12 months of metered energy/ })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("group", { name: "Report" })).toContainText("kWh");
+  const trend = page.getByRole("img", { name: /12 months of metered energy/ });
+  await expect(trend).toBeVisible({ timeout: 60_000 });
+  // Only the backfill can give the months before the demo started a figure.
+  const label = (await trend.getAttribute("aria-label")) ?? "";
+  expect(label.match(/\d{4}-\d{2} [\d,.]+ kWh/g)?.length ?? 0).toBeGreaterThanOrEqual(10);
 });
 
-for (const [width, scheme] of [[390, "light"], [390, "dark"], [1024, "light"], [1280, "light"]] as const) {
+for (const [width, scheme] of [390, 1024, 1280].flatMap((w) => [[w, "light"], [w, "dark"]] as const)) {
   test(`every page fits ${width} px in ${scheme} without sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });

@@ -4,12 +4,12 @@
 // not wait hours for the schedule. Needs sentrel's demo compose with Eastgate.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const EMAIL = "admin@northwind-cold.example";
 const PASSWORD = process.env.SENTREL_SEED_PASSWORD ?? "demo-password";
-const SENTREL = process.env.SENTREL_DIR ?? join(homedir(), "Projects/portfolio/sentrel");
+// sentrel's checkout: SENTREL_DIR, else a sibling of this repository (Playwright runs from web/).
+const SENTREL = process.env.SENTREL_DIR ?? resolve(process.cwd(), "../../sentrel");
 
 test.describe.configure({ mode: "serial" });
 

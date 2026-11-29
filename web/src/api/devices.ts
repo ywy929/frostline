@@ -225,3 +225,21 @@ export function useExpectedDefrost(zone: string | undefined) {
     refetchInterval: INTERVALS.list,
   });
 }
+
+export interface ZonePlan {
+  id: string;
+  name: string;
+  plan: { x: number; y: number; width: number; height: number } | null;
+}
+
+/** The project's zones (the console's sites) with their rectangles on the plan. */
+export function useZones(projectId: string | undefined) {
+  const api = useSessionStore().api;
+  const tenant = useTenant();
+  return useQuery({
+    queryKey: ["zones", tenant, projectId],
+    queryFn: () => fetchAllPages<ZonePlan>(api, `/api/v1/sites/${projectId}/zones`),
+    enabled: projectId !== undefined,
+    refetchInterval: INTERVALS.slow,
+  });
+}

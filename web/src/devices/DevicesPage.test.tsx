@@ -7,7 +7,7 @@ import { AppRoutes, Providers } from "../App";
 import { SessionStore } from "../session/session";
 import { memoryStorage } from "../session/storage";
 
-const PROJECT = { id: "s1", slug: "eastgate", name: "Eastgate", timezone: "Europe/London", writeLocked: false, plan: null };
+const PROJECT = { id: "s1", slug: "eastgate", name: "Eastgate", timezone: "Europe/London", writeLocked: false, plan: { width: 120, height: 80 } };
 const ME = {
   kind: "user", id: "u1", tenant: { id: "t1", slug: "northwind" },
   scopes: ["alarms:read", "hierarchy:read", "telemetry:read"], platformAdmin: false, role: "admin",
@@ -61,11 +61,13 @@ function rig(server: Server = { types: "ok" }) {
           id: d.id, name: d.name, externalId: `ext-${d.id}`, zone: { id: "z1", name: "Freezer 1" },
           type: d.typeId, typeId: d.typeId, inService: d.inService ?? true,
           lastReportAt: new Date(Date.now() - 60_000).toISOString(), secondsSinceLastReport: 60,
-          liveness: d.liveness ?? "reporting", livenessReason: d.livenessReason ?? null, plan: null, flags: [],
+          liveness: d.liveness ?? "reporting", livenessReason: d.livenessReason ?? null,
+          plan: d.id.startsWith("d") ? null : { x: Number(d.id.slice(1)) % 100, y: 10 }, flags: [],
           intervalSeconds: 60, thresholdSeconds: 180, thresholdFrom: "interval", consecutivePullFailures: null,
         })),
       });
     }
+    if (path === "/api/v1/sites/s1/zones") return ok({ items: [{ id: "z1", name: "Freezer 1", plan: { x: 2, y: 2, width: 28, height: 24 } }], nextCursor: null });
     if (path === "/api/v1/device-types") return server.types === "ok" ? ok({ items: TYPES, nextCursor: null }) : new Response("", { status: 503 });
     if (path === "/api/v1/telemetry/latest") {
       const ids = u.searchParams.getAll("deviceId");
@@ -95,7 +97,8 @@ async function open(url: string, server?: Server) {
     </Providers>,
   );
   await screen.findByRole("heading", { name: "Devices" });
-  await screen.findByRole("region", { name: "Devices" });
+  if (url.includes("view=plan")) await screen.findByRole("group", { name: "Floor plan of Eastgate" });
+  else await screen.findByRole("region", { name: "Devices" });
   return r;
 }
 
@@ -180,5 +183,30 @@ describe("the devices page", () => {
     expect(params().get("kind")).toBe("probe");
     expect(screen.getByText("Page 2 of 2 · 52 devices")).toBeInTheDocument();
     expect(bodyRows()).toHaveLength(2);
+  });
+
+  test("the floor plan draws the same list, with the legend as its filter", async () => {
+    await open("/p/eastgate/devices");
+    await userEvent.click(screen.getByRole("button", { name: "Floor plan" }));
+    expect(params().get("view")).toBe("plan");
+    const plan = await screen.findByRole("group", { name: "Floor plan of Eastgate" });
+    expect(within(plan).getByText("Freezer 1")).toBeInTheDocument();
+    expect(within(plan).getAllByRole("button")).toHaveLength(52); // probes have points; doors do not
+    expect(screen.getByText(/8 devices have no place on the plan/)).toBeInTheDocument();
+    await userEvent.click(within(plan).getByRole("button", { name: "Probe 3, Overdue" }));
+    expect(params().get("device")).toBe("p03");
+  });
+
+  test("the legend's last active chip stays on", async () => {
+    await open("/p/eastgate/devices?view=plan");
+    await screen.findByRole("group", { name: "Floor plan of Eastgate" });
+    const legend = screen.getByRole("group", { name: "Show on the plan" });
+    await userEvent.click(within(legend).getByRole("button", { name: /Reporting/ }));
+    await userEvent.click(within(legend).getByRole("button", { name: /Unknown/ }));
+    await userEvent.click(within(legend).getByRole("button", { name: /Not monitored/ }));
+    expect(params().get("show")).toBe("overdue");
+    expect(within(legend).getByRole("button", { name: /Overdue/ })).toBeDisabled();
+    const plan = screen.getByRole("group", { name: "Floor plan of Eastgate" });
+    expect(within(plan).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Probe 3, Overdue"]);
   });
 });

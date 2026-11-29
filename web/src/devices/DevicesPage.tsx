@@ -4,7 +4,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useProject } from "../shell/project";
 import { useUrlState } from "../url/useUrlState";
+import { useZones } from "../api/devices";
 import { DeviceTable } from "./DeviceTable";
+import { FloorPlan } from "./FloorPlan";
+import { STATUSES } from "./plan";
 import {
   applyFilters,
   kindChips,
@@ -14,12 +17,13 @@ import {
   tiles,
   type Filters,
   type SortKey,
+  type Status,
   type Tile,
 } from "./derive";
 import { KindMark, kindWords } from "./marks";
 import { useDevicesData } from "./useDevicesData";
 
-const DEFAULTS = { view: "table", in: "in", kind: "", service: "", q: "", tile: "", sort: "name", dir: "asc", page: "1", device: "" };
+const DEFAULTS = { view: "table", in: "in", kind: "", service: "", q: "", tile: "", sort: "name", dir: "asc", page: "1", device: "", show: "" };
 
 const IN_SERVICE = ["in", "out", "all"] as const;
 const SORTS: SortKey[] = ["name", "site", "status"];
@@ -66,7 +70,12 @@ export function DevicesPage(): ReactElement {
   const project = useProject()!;
   const [url, patch] = useUrlState(DEFAULTS);
   const data = useDevicesData(project);
+  const zones = useZones(url.view === "plan" ? project.id : undefined);
   const now = useNow();
+  const legend = url.show
+    ? (url.show.split(",").filter((s) => (STATUSES as string[]).includes(s)) as Status[])
+    : STATUSES;
+  const planSize = project.plan ?? null;
 
   const filters: Filters = {
     inService: (IN_SERVICE as readonly string[]).includes(url.in) ? (url.in as Filters["inService"]) : "in",
@@ -165,6 +174,14 @@ export function DevicesPage(): ReactElement {
           </select>
         </label>
         {hidden > 0 && <span className="muted small">{hidden} out of service hidden</span>}
+        <div className="view-switch" role="group" aria-label="View">
+          <button type="button" aria-pressed={url.view !== "plan"} onClick={() => patch({ view: "table" })}>
+            Table
+          </button>
+          <button type="button" aria-pressed={url.view === "plan"} onClick={() => patch({ view: "plan" })}>
+            Floor plan
+          </button>
+        </div>
       </div>
 
       {total > 0 && (
@@ -218,6 +235,16 @@ export function DevicesPage(): ReactElement {
 
       {shown.length === 0 ? (
         empty()
+      ) : url.view === "plan" ? (
+        <FloorPlan
+          rows={shown}
+          zones={zones.data ?? []}
+          size={planSize}
+          name={project.name}
+          legend={legend.length > 0 ? legend : STATUSES}
+          onLegend={(next) => patch({ show: next.length === STATUSES.length ? "" : next.join(",") })}
+          onOpen={(id) => patch({ device: id })}
+        />
       ) : (
         <>
           <DeviceTable

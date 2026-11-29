@@ -163,3 +163,33 @@ table.devices tr[data-out="true"] { color: var(--muted); }
 .flag { color: var(--warn-ink); }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0; }
 .skeleton { height: 320px; border-radius: 8px; background: var(--row-hover); }
+
+/* The floor plan (§3.18). */
+.view-switch { display: inline-flex; gap: 0; }
+.page .view-switch button { border-radius: 0; }
+.page .view-switch button:first-child { border-radius: 6px 0 0 6px; }
+.page .view-switch button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+.page .view-switch button[aria-pressed="true"] { background: var(--row-hover); font-weight: 600; }
+.floor-plan { margin: 0; display: grid; gap: 8px; }
+.floor-plan svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.page .legend button { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+.page .legend button[aria-pressed="false"] { color: var(--muted); }
+.page .legend button:disabled { cursor: not-allowed; opacity: 1; }
+.swatch { width: 10px; height: 10px; border-radius: 50%; }
+.swatch-reporting { background: var(--good); }
+.swatch-overdue { background: var(--bad); }
+.swatch-unknown { background: var(--unknown); }
+.swatch-unmonitored { border: 1.5px solid var(--muted); }
+.plan-outline { fill: none; stroke: var(--border-strong); stroke-width: 0.3; }
+.plan-zone rect { fill: var(--bg); stroke: var(--border-strong); stroke-width: 0.25; }
+.plan-zone text { font-size: 1.8px; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 0.5px; }
+.marker { cursor: pointer; }
+.marker circle { stroke: var(--surface); stroke-width: 0.25; }
+.marker-reporting circle { fill: var(--good); }
+.marker-overdue circle { fill: var(--bad); }
+.marker-unknown circle { fill: var(--unknown); }
+.marker-unmonitored circle { fill: var(--surface); stroke: var(--muted); stroke-width: 0.3; }
+.marker[data-faded="true"] { opacity: 0.35; }
+.marker:focus-visible { outline: none; }
+.marker:focus-visible circle { stroke: var(--focus); stroke-width: 0.5; }

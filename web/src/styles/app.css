@@ -335,3 +335,4 @@ table.devices tbody tr { cursor: pointer; }
 .alarms.children { margin-left: 16px; }
 .alarms-view { display: grid; gap: 10px; }
 @media (max-width: 639px) { .alarm { grid-template-columns: auto 1fr; } .alarm-actions { grid-column: 1 / -1; justify-content: start; } }
+.trend .bar { fill: var(--accent); }

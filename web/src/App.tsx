@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DevicesSection } from "./devices/DevicesSection";
 import { EnergyPage } from "./energy/EnergyPage";
 import { EventsPage } from "./events/EventsPage";
+import { ReportPage } from "./report/ReportPage";
 import { Overview } from "./sites/Overview";
 import { SitesPage } from "./sites/SitesPage";
 import { Placeholder } from "./pages/Placeholder";
@@ -31,6 +32,7 @@ const CONTENT: Record<string, () => ReactElement> = {
   overview: Overview,
   events: EventsPage,
   energy: EnergyPage,
+  report: ReportPage,
 };
 
 export function AppRoutes(): ReactElement {

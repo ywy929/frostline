@@ -2,6 +2,8 @@
 // meter's figure where it has one, else its meters'), flagged meters left out and named, days
 // with no reading said rather than zeroed, today kept apart and projected, and the month as CSV.
 import { useMemo, type ReactElement } from "react";
+import { Link } from "react-router-dom";
+import { links } from "../links";
 import { useDevicesData } from "../devices/useDevicesData";
 import { localMidnight } from "../events/zoned";
 import { formatNumber } from "../readings";
@@ -85,6 +87,7 @@ export function EnergyPage(): ReactElement {
         <button type="button" disabled={!growth.data} onClick={download}>
           Download as CSV
         </button>
+        <Link to={links.project(project.slug, "report")}>Monthly report</Link>
       </div>
       {!window_ ? (
         <p className="notice">That month is not valid.</p>

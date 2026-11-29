@@ -138,7 +138,7 @@ button, input, select { font: inherit; color: inherit; }
 .chip-toggle .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .kind-mark { flex: none; color: var(--muted); }
 .kind-mark[data-quiet="true"] { opacity: 0.55; }
-.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 .table-scroll:focus-visible, table.devices tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 table.devices { width: 100%; border-collapse: collapse; }
 table.devices th, table.devices td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }

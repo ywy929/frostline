@@ -49,6 +49,14 @@ describe("the client", () => {
     await expect(api.get("/api/v1/sites")).rejects.toMatchObject({ status: 0, code: "network" });
   });
 
+  test("a refused tenant switch is the switch's own answer, not the end of the session", async () => {
+    const f = fakeFetch(() => json({ error: { code: "unauthenticated", message: "no" } }, 401));
+    let signedOut = 0;
+    const api = createClient({ fetchImpl: f.impl, session: { token: () => "tok", signOut: () => (signedOut += 1) } });
+    await expect(api.post("/api/v1/auth/switch", { tenant: "gone" })).rejects.toMatchObject({ status: 401 });
+    expect(signedOut).toBe(0);
+  });
+
   test("a 401 signs out once, however many calls get it", async () => {
     const signOut = vi.fn();
     const f = fakeFetch(() => json({ error: { code: "unauthenticated", message: "no" } }, 401));

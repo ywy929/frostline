@@ -1,6 +1,8 @@
 // The one way the console talks to sentrel. It attaches the token, turns sentrel's error
 // envelope into an ApiError, and signs out once on a 401, however many calls get one.
 
+const SWITCH = "/api/v1/auth/switch";
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -64,7 +66,9 @@ export function createClient({
     } catch {
       throw new ApiError(0, "network", "Could not reach the server");
     }
-    if (r.status === 401 && token && token !== signedOutFor) {
+    // A switch to a tenant the user no longer belongs to is refused with 401: that is the
+    // switch's answer, and the session it was asked from is still good.
+    if (r.status === 401 && token && token !== signedOutFor && !path.startsWith(SWITCH)) {
       signedOutFor = token;
       session.signOut("expired");
     }

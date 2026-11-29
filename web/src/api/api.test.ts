@@ -23,6 +23,13 @@ describe("the client", () => {
     expect(new Headers(f.calls[0]!.init.headers).get("authorization")).toBe("Bearer tok");
   });
 
+  test("a list parameter repeats its key", async () => {
+    const f = fakeFetch(() => json({ items: [] }));
+    const api = createClient({ fetchImpl: f.impl, session: { token: () => "tok", signOut: () => {} } });
+    await api.get("/api/v1/telemetry/latest", { deviceId: ["a", "b"] });
+    expect(f.calls[0]!.url).toBe("/api/v1/telemetry/latest?deviceId=a&deviceId=b");
+  });
+
   test("the client parses the error envelope", async () => {
     const f = fakeFetch(() =>
       json({ error: { code: "site_write_locked", message: "The site is locked", details: { siteId: "s" } } }, 409),

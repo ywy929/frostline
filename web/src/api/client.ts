@@ -20,7 +20,7 @@ export interface SessionPort {
   signOut(reason: "expired" | "signed-out"): void;
 }
 
-type Params = Record<string, string | number | boolean | undefined | null>;
+type Params = Record<string, string | number | boolean | readonly string[] | undefined | null>;
 
 export interface Api {
   get<T>(path: string, params?: Params): Promise<T>;
@@ -33,7 +33,11 @@ export interface Api {
 function query(params?: Params): string {
   if (!params) return "";
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) q.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === null) continue;
+    if (Array.isArray(v)) for (const item of v) q.append(k, item);
+    else q.set(k, String(v));
+  }
   const s = q.toString();
   return s ? `?${s}` : "";
 }

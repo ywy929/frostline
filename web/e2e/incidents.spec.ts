@@ -86,8 +86,9 @@ test("a flood burst: the events page names the flood, and the doors behind it", 
   // Eastgate's doors stay shut unless an incident opens them, so a door sensor's alarm is the flood's.
   const doors = devices.filter((d) => d.externalId.includes("-door-")).map((d) => d.name);
   await signIn(page, "/p/eastgate/events");
-  await expect(page.getByText(/\d+ new alarms in the last 10 minutes/)).toBeVisible({ timeout: 540_000 });
-  await expect(page.getByRole("list", { name: "Alarms" }).getByRole("link", { name: anyOf(doors) }).first()).toBeVisible();
+  // The door sensors' alarms first: the banner alone can be lit by gateway C's hourly silence.
+  await expect(page.getByRole("list", { name: "Alarms" }).getByRole("link", { name: anyOf(doors) }).first()).toBeVisible({ timeout: 540_000 });
+  await expect(page.getByText(/\d+ new alarms in the last 10 minutes/)).toBeVisible({ timeout: 120_000 });
 });
 
 test("a defrost mismatch: a controller defrosting off its schedule says so", async ({ page, request }) => {
